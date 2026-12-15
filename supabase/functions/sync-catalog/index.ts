@@ -72,11 +72,31 @@ interface SheetRow {
 
 type ExistingProduct = Omit<SheetRow, 'stock' | 'is_active'> & {
   id: string; stock: number; is_active: boolean; source: string;
+  /** Last Stock value read from the sheet (migration 0012). -1 = first sync: record only. */
+  sheet_stock: number | null;
 };
 
+// Stock is not compared here: see stockAction() (the store keeps counting sales)
 const COMPARED_FIELDS = [
-  'name', 'description', 'brand', 'category_id', 'price_publico', 'price_promo', 'stock', 'image_url', 'is_active',
+  'name', 'description', 'brand', 'category_id', 'price_publico', 'price_promo', 'image_url', 'is_active',
 ] as const;
+
+const FIRST_SYNC = -1;
+
+/**
+ * What the sync does with a row's Stock cell. The store's stock goes down with
+ * every online sale; the sheet only wins when its cell was edited since the
+ * last sync (restock or physical count).
+ *  - 'keep':     empty cell, or same value as last time → the store's stock stays
+ *  - 'apply':    the cell changed (or the product is new) → stock = cell
+ *  - 'baseline': first sync after migration 0012 → remember the cell, keep the stock
+ */
+function stockAction(row: SheetRow, existing: ExistingProduct | undefined): 'keep' | 'apply' | 'baseline' {
+  if (row.stock === null) return 'keep';
+  if (!existing) return 'apply';
+  if (existing.sheet_stock === FIRST_SYNC) return 'baseline';
+  return existing.sheet_stock === row.stock ? 'keep' : 'apply';
+}
 
 // "$ 1,234.50" → 1234.5 ; "" / "#N/D" → null
 function parseMoney(value: string | undefined): number | null {
@@ -408,9 +428,12 @@ serve(async (req) => {
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await supabase
         .from('products')
-        .select('id, sku, name, description, brand, category_id, extra_category_ids, price_publico, price_promo, stock, image_url, is_active, source')
+        .select('id, sku, name, description, brand, category_id, extra_category_ids, price_publico, price_promo, stock, sheet_stock, image_url, is_active, source')
         .range(from, from + PAGE - 1);
       if (error) {
+        if (error.message.includes('sheet_stock')) {
+          throw new Error('Falta ejecutar la migración 0012_sheet_stock.sql en Supabase (SQL Editor).');
+        }
         if (error.message.includes('extra_category_ids')) {
           throw new Error('Falta ejecutar la migración 0007_extra_categories.sql en Supabase (SQL Editor).');
         }
@@ -439,8 +462,8 @@ serve(async (req) => {
         manualSkipped.push(row.sku); // Never touch source='manual'
         continue;
       }
-      const changed = !sameIds(existing.extra_category_ids, row.extra_category_ids) || COMPARED_FIELDS.some((f) => {
-        if ((f === 'stock' || f === 'is_active') && row[f] === null) return false; // empty cell: keep current
+      const changed = stockAction(row, existing) !== 'keep' || !sameIds(existing.extra_category_ids, row.extra_category_ids) || COMPARED_FIELDS.some((f) => {
+        if (f === 'is_active' && row[f] === null) return false; // empty cell: keep current
         const a = existing[f] ?? null;
         const b = row[f] ?? null;
         // NUMERIC columns may come back as strings
@@ -492,6 +515,10 @@ serve(async (req) => {
       hiddenNoImage: parsedRows.filter((r) => willBeActive(r) && !r.image_url).length,
       hiddenInactive: parsedRows.filter((r) => !willBeActive(r)).length,
       activeColumn: col.active >= 0,
+      // Existing products whose stock is replaced by an edited Stock cell
+      stockFromSheet: toUpdate.filter((r) => stockAction(r, existingBySku.get(r.sku)) === 'apply').length,
+      // First sync after migration 0012: the cell is recorded, the store's stock is kept
+      stockBaseline: toUpdate.filter((r) => stockAction(r, existingBySku.get(r.sku)) === 'baseline').length,
       extraColumn: col.extra >= 0 || col.category2 >= 0 || col.category3 >= 0,
     };
 
@@ -510,12 +537,19 @@ serve(async (req) => {
 
     // ── 7. Apply diff ─────────────────────────────────────────
     // Upsert by SKU only writes the sheet-managed columns, so price_proveedor
-    // and featured_label edited in the admin are preserved. Empty Stock/Activo
-    // cells leave the column out, so the current value is kept.
+    // and featured_label edited in the admin are preserved. An empty Activo cell
+    // leaves the column out, so the current value is kept. Stock: see stockAction().
     const toPayload = (r: SheetRow, isNew: boolean) => {
       const { stock, is_active, ...rest } = r;
       const payload: Record<string, unknown> = { ...rest, source: 'sheet' };
-      if (stock !== null || isNew) payload.stock = stock ?? DEFAULT_STOCK_WHEN_EMPTY;
+      if (isNew) {
+        payload.stock = stock ?? DEFAULT_STOCK_WHEN_EMPTY;
+        payload.sheet_stock = stock; // null if the cell was empty: the first value typed later is applied
+      } else {
+        const action = stockAction(r, existingBySku.get(r.sku));
+        if (action === 'apply') payload.stock = stock;
+        if (action !== 'keep') payload.sheet_stock = stock;
+      }
       if (is_active !== null || isNew) payload.is_active = is_active ?? true;
       return payload;
     };

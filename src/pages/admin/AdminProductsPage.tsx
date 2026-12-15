@@ -13,7 +13,8 @@ const toMoney = (v: string) => (v.trim() === '' ? null : Math.round(Number(v) * 
 
 /**
  * Edit form. Sheet products are overwritten by every sync in the columns the sheet
- * manages, so only the fields the sync never touches (supplier price) are editable;
+ * manages, so only supplier price and stock are editable for them (the sync only
+ * replaces stock when the sheet's Stock cell is edited, see migration 0012);
  * manual products can be edited completely.
  */
 function EditProductModal({ product, categories, categoryLabel, onClose, onSave }: {
@@ -52,7 +53,7 @@ function EditProductModal({ product, categories, categoryLabel, onClose, onSave 
     if (proveedor !== null && !(proveedor > 0)) return setError('El precio de proveedor debe ser mayor a 0 (o déjalo vacío).');
     if (!Number.isInteger(stock) || stock < 0) return setError('El stock debe ser un número entero, 0 o mayor.');
 
-    const changes: Partial<AdminProduct> = { price_proveedor: proveedor };
+    const changes: Partial<AdminProduct> = { price_proveedor: proveedor, stock };
     if (!isSheet) {
       if (!form.name.trim()) return setError('El nombre es obligatorio.');
       Object.assign(changes, {
@@ -62,7 +63,6 @@ function EditProductModal({ product, categories, categoryLabel, onClose, onSave 
         category_id: form.category_id || null,
         price_publico: Math.round(publico * 100) / 100,
         price_promo: promo,
-        stock,
         image_url: form.image_url.trim() || null,
       });
     }
@@ -87,8 +87,9 @@ function EditProductModal({ product, categories, categoryLabel, onClose, onSave 
         <form onSubmit={(e) => void handleSubmit(e)} className="p-6 overflow-y-auto space-y-4">
           {isSheet && (
             <p className="text-xs bg-yellow-50 text-yellow-900 border border-yellow-200 rounded-lg p-3">
-              Este producto viene de la hoja de Google: nombre, precios, stock, categoría e imagen se cambian en la hoja
-              (la sincronización reemplazaría lo que edites aquí). Aquí puedes cambiar el precio de proveedor.
+              Este producto viene de la hoja de Google: nombre, precios, categoría e imagen se cambian en la hoja
+              (la sincronización reemplazaría lo que edites aquí). Aquí puedes cambiar el precio de proveedor y el stock;
+              el stock solo se reemplaza si después editas la celda «Stock» de la hoja.
             </p>
           )}
           {error && <p className="text-sm text-error bg-error/10 rounded-lg p-3">{error}</p>}
@@ -107,7 +108,7 @@ function EditProductModal({ product, categories, categoryLabel, onClose, onSave 
             </div>
             <div>
               <label className="block text-xs font-medium text-text-secondary mb-1">Stock *</label>
-              <input disabled={isSheet} type="number" min="0" step="1" value={form.stock} onChange={set('stock')} className={editInput} />
+              <input type="number" min="0" step="1" value={form.stock} onChange={set('stock')} className={editInput} />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-4">

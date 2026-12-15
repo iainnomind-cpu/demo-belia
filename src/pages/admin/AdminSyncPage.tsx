@@ -142,6 +142,13 @@ export function AdminSyncPage() {
                         {' · '}{(result as any).hiddenNoImage} ocultos por no tener foto
                         {' · '}{(result as any).hiddenInactive} desactivados con la columna «Activo»
                       </p>
+                      {(result as any).stockFromSheet !== undefined && (
+                        <p>
+                          Stock: <strong className="text-text-primary">{(result as any).stockFromSheet}</strong> productos toman el stock de la hoja (su celda cambió)
+                          {(result as any).stockBaseline > 0 && <>{' · '}{(result as any).stockBaseline} se registran por primera vez sin cambiar su stock</>}.
+                          {' '}<span className="text-xs text-text-meta">Si no cambias la celda «Stock», la tienda conserva su stock (con las ventas en línea ya descontadas).</span>
+                        </p>
+                      )}
                       {!(result as any).activeColumn && (
                         <p className="text-xs text-text-meta">No se encontró la columna «Activo» en el Sheet: los productos conservan su estado actual.</p>
                       )}
