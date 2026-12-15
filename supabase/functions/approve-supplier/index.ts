@@ -26,7 +26,6 @@ const DEFAULT_SITE_URL = Deno.env.get('SITE_URL') ?? 'https://demo-belia.vercel.
 interface BusinessInfo { nombre_comercial?: string; email?: string; whatsapp?: string; telefono?: string; razon_social?: string }
 
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-const money = (n: number) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n);
 
 async function loadBusinessInfo(supabase: ReturnType<typeof createClient>): Promise<BusinessInfo> {
   const { data } = await supabase.from('site_content').select('content_data').eq('id', 'business_info').maybeSingle();
@@ -138,15 +137,20 @@ async function handleRequest(req: Request): Promise<Response> {
     });
 
     if (createAuthErr) {
-      let existingId: string | null = null;
-      for (let page = 1; page <= 20 && !existingId; page++) {
+      let existing: { id: string; app_metadata?: { role?: string } } | null = null;
+      for (let page = 1; page <= 20 && !existing; page++) {
         const { data } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
-        existingId = data.users.find((u) => u.email?.toLowerCase() === String(supplier.email).toLowerCase())?.id ?? null;
+        existing = data.users.find((u) => u.email?.toLowerCase() === String(supplier.email).toLowerCase()) ?? null;
         if (data.users.length < 1000) break;
       }
-      if (!existingId) {
+      if (!existing) {
         throw new Error(`Failed to create auth user: ${createAuthErr.message}`);
       }
+      // Anyone can send a supplier request with any email: never downgrade an administrator
+      if (existing.app_metadata?.role === 'admin') {
+        throw new Error('Ese correo pertenece a un administrador; no se puede convertir en proveedor. Rechaza la solicitud.');
+      }
+      const existingId = existing.id;
       const { error: roleErr } = await supabaseAdmin.auth.admin.updateUserById(existingId, {
         app_metadata: { role: 'proveedor' },
       });
@@ -203,8 +207,8 @@ async function handleRequest(req: Request): Promise<Response> {
       headers: { 'Content-Type': 'application/json' },
     });
 
-  } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
+  } catch (err) {
+    return new Response(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     });

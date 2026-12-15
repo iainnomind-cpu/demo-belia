@@ -13,6 +13,8 @@ interface ProductFilters {
   maxPrice?: number;
   searchQuery?: string;
   featuredOnly?: boolean;
+  /** Only products with a promo price (the promo < public price check is done by the page) */
+  promoOnly?: boolean;
 }
 
 interface UseProductsReturn {
@@ -20,6 +22,8 @@ interface UseProductsReturn {
   loading: boolean;
   loadingMore: boolean;
   hasMore: boolean;
+  /** Total matching products in the catalog (not just the loaded pages); null while unknown */
+  total: number | null;
   error: string | null;
   loadMore: () => void;
   filters: ProductFilters;
@@ -40,6 +44,7 @@ export function useProducts(
   const [loading, setLoading] = useState<boolean>(true);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [hasMore, setHasMore] = useState<boolean>(true);
+  const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [offset, setOffset] = useState<number>(0);
   const [filters, setFilters] = useState<ProductFilters>(initialFilters);
@@ -52,9 +57,13 @@ export function useProducts(
 
   const buildQuery = useCallback((currentOffset: number) => {
     // IMPORTANT: price_proveedor is intentionally NOT selected here.
+    // The first page also asks for the total count (shown as "N productos").
     let query = supabase
       .from('products')
-      .select('id, sku, name, description, category_id, brand, price_publico, price_promo, stock, image_url, featured_label, is_active, source, created_at, updated_at')
+      .select(
+        'id, sku, name, description, category_id, brand, price_publico, price_promo, stock, image_url, featured_label, is_active, source, created_at, updated_at',
+        currentOffset === 0 ? { count: 'exact' } : undefined,
+      )
       .eq('is_active', true)
       // Products without a photo are never shown in the store
       .filter('image_url', 'not.is', null)
@@ -66,6 +75,10 @@ export function useProducts(
 
     if (filters.featuredOnly) {
       query = query.not('featured_label', 'is', null);
+    }
+    if (filters.promoOnly) {
+      // Filtered in the database so every page has promos (not just the first 24 products)
+      query = query.gt('price_promo', 0);
     }
 
     // The search box is independent: a search looks in the whole catalog
@@ -104,12 +117,13 @@ export function useProducts(
     setProducts([]);
     setOffset(0);
     setHasMore(true);
+    setTotal(null);
     setLoading(true);
     setError(null);
     if (!enabled) return;
 
     const fetchInitial = async () => {
-      const { data, error: fetchError } = await buildQuery(0);
+      const { data, count, error: fetchError } = await buildQuery(0);
       if (id !== requestId.current) return; // A newer request is in flight
       if (fetchError) {
         if (extraCategories && isPermissionError(fetchError)) {
@@ -120,6 +134,7 @@ export function useProducts(
         setHasMore(false); // Stops the infinite scroll from retrying forever
       } else {
         setProducts(data ?? []);
+        setTotal(count ?? null);
         setHasMore((data?.length ?? 0) === PAGE_SIZE);
         setOffset(PAGE_SIZE);
       }
@@ -158,5 +173,5 @@ export function useProducts(
     []
   );
 
-  return { products, loading, loadingMore, hasMore, error, loadMore, filters, setFilters: updateFilters };
+  return { products, loading, loadingMore, hasMore, total, error, loadMore, filters, setFilters: updateFilters };
 }

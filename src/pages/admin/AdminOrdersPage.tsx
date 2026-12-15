@@ -115,7 +115,14 @@ export function AdminOrdersPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const handleStatusChange = async (orderId: string, newStatus: Order['status']) => {
-    if (newStatus === 'Cancelado' && !confirm('¿Cancelar este pedido? Se avisará al cliente por correo. Recuerda hacer el reembolso en Stripe.')) return;
+    const current = orders.find(o => o.id === orderId);
+    if (newStatus === 'Cancelado') {
+      // The database returns the stock only for orders that were not shipped (migration 0011)
+      const stockNote = current?.status === 'Procesando'
+        ? 'Los productos regresarán al inventario.'
+        : 'El pedido ya fue enviado: los productos NO regresan al inventario (ajústalo a mano si el paquete vuelve).';
+      if (!confirm(`¿Cancelar este pedido? Se avisará al cliente por correo. ${stockNote}\nRecuerda hacer el reembolso en Stripe.`)) return;
+    }
 
     const changes: Partial<Order> = { status: newStatus };
     if (newStatus === 'Enviado') {
@@ -228,7 +235,7 @@ export function AdminOrdersPage() {
                             disabled={order.status === 'Cancelado' || order.status === 'Entregado' || order.status === 'Pendiente de pago'}
                           >
                             {order.status === 'Pendiente de pago' && <option value="Pendiente de pago">Esperando pago en OXXO</option>}
-                            <option value="Procesando">Marcar Procesando</option>
+                            <option value="Procesando" disabled={order.status !== 'Procesando'}>Marcar Procesando</option>
                             <option value="Enviado" disabled={order.status !== 'Procesando'}>Marcar Enviado</option>
                             <option value="Entregado" disabled={order.status !== 'Enviado'}>Marcar Entregado</option>
                             <option value="Cancelado" disabled={order.status === 'Entregado'}>Cancelar</option>

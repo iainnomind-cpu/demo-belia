@@ -145,10 +145,8 @@ function CheckoutForm({
     }
   };
 
-  const subtotal = items.reduce((sum, item) => {
-    const price = item.price_proveedor || item.price_promo || item.price_publico;
-    return sum + (price * item.quantity);
-  }, 0);
+  // From the amounts the server calculated (and will charge), so Subtotal + Envío = Total
+  const subtotal = Math.round((totalAmount - shippingCost) * 100) / 100;
 
   return (
     <div className="flex flex-col lg:flex-row gap-8">

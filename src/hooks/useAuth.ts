@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import type { AuthUser, UserRole } from '../types/database';
 import type { Session } from '@supabase/supabase-js';
+import { useCartStore } from '../store/cartStore';
 
 interface UseAuthReturn {
   user: AuthUser | null;
@@ -70,6 +71,8 @@ export function useAuth(): UseAuthReturn {
 
   const signOut = async (): Promise<void> => {
     await supabase.auth.signOut();
+    // The next person on this browser must not see (or buy) this cart
+    useCartStore.getState().clearCart();
   };
 
   return { user, session, loading, signIn, signUp, signInWithOAuth, signOut };

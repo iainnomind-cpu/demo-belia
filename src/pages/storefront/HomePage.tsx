@@ -365,13 +365,11 @@ export function HomePage() {
 
               {/* Primary Glass Panel integrated with the Logo */}
               <motion.div
-                initial={{ opacity: 0, x: 50, rotateY: -15, rotateX: 10 }}
-                animate={{ opacity: 1, x: 0, rotateY: -5, rotateX: 5, y: [-10, 10, -10] }}
+                initial={{ opacity: 0, x: 50 }}
+                animate={{ opacity: 1, x: 0, y: [-10, 10, -10] }}
                 transition={{
                   opacity: { duration: 1 },
                   x: { duration: 1, ease: "easeOut" },
-                  rotateY: { duration: 1, ease: "easeOut" },
-                  rotateX: { duration: 1, ease: "easeOut" },
                   y: { duration: 6, repeat: Infinity, ease: 'easeInOut', delay: 0.5 }
                 }}
                 className="absolute top-4 -left-12 bg-white/20 backdrop-blur-xl rounded-3xl p-8 w-80 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.3)] border border-white/50 z-20"

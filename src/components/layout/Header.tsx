@@ -157,6 +157,10 @@ export function Header() {
                       <span className="material-symbols-outlined text-[18px]">receipt_long</span>
                       Mis pedidos
                     </Link>
+                    <Link to="/nueva-contrasena" className="flex items-center gap-2 px-4 py-2 text-sm text-text-secondary hover:bg-belia-blush hover:text-belia-red">
+                      <span className="material-symbols-outlined text-[18px]">key</span>
+                      Cambiar contraseña
+                    </Link>
                     {user.role === 'admin' && (
                       <Link to="/admin" className="flex items-center gap-2 px-4 py-2 text-sm text-text-secondary hover:bg-belia-blush hover:text-belia-red">
                         <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>

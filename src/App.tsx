@@ -11,6 +11,7 @@ import { MyOrdersPage } from './pages/storefront/MyOrdersPage';
 import { TermsPage, PrivacyPage, ShippingReturnsPage, ContactPage } from './pages/storefront/LegalPages';
 import { SupplierFormPage } from './pages/storefront/SupplierFormPage';
 import { LoginPage } from './pages/storefront/LoginPage';
+import { ForgotPasswordPage, NewPasswordPage } from './pages/storefront/PasswordPages';
 import { AdminOrdersPage } from './pages/admin/AdminOrdersPage';
 import { AdminCustomersPage } from './pages/admin/AdminCustomersPage';
 import { AdminProductsPage } from './pages/admin/AdminProductsPage';
@@ -37,6 +38,8 @@ function App() {
           <Route path="/contacto" element={<ContactPage />} />
           <Route path="/proveedores" element={<SupplierFormPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/recuperar-contrasena" element={<ForgotPasswordPage />} />
+          <Route path="/nueva-contrasena" element={<NewPasswordPage />} />
         </Route>
 
         {/* ── Admin Panel (role-gated) ────────────────── */}

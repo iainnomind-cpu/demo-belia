@@ -4,6 +4,149 @@ import type { Product } from '../../types/database';
 
 const PAGE_SIZE = 50;
 type AdminProduct = Product & { price_proveedor: number | null };
+type Cat = { id: string; name: string; parent_id: string | null };
+
+const editInput = 'w-full border-gray-300 rounded-lg text-sm disabled:bg-gray-50 disabled:text-text-meta';
+
+/** Optional money field: '' → null */
+const toMoney = (v: string) => (v.trim() === '' ? null : Math.round(Number(v) * 100) / 100);
+
+/**
+ * Edit form. Sheet products are overwritten by every sync in the columns the sheet
+ * manages, so only the fields the sync never touches (supplier price) are editable;
+ * manual products can be edited completely.
+ */
+function EditProductModal({ product, categories, categoryLabel, onClose, onSave }: {
+  product: AdminProduct;
+  categories: Cat[];
+  categoryLabel: (c: Cat) => string;
+  onClose: () => void;
+  onSave: (changes: Partial<AdminProduct>) => Promise<boolean>;
+}) {
+  const isSheet = product.source === 'sheet';
+  const [form, setForm] = useState({
+    name: product.name,
+    description: product.description ?? '',
+    brand: product.brand ?? '',
+    category_id: product.category_id ?? '',
+    price_publico: String(product.price_publico),
+    price_promo: product.price_promo === null ? '' : String(product.price_promo),
+    price_proveedor: product.price_proveedor === null ? '' : String(product.price_proveedor),
+    stock: String(product.stock),
+    image_url: product.image_url ?? '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+    setForm({ ...form, [key]: e.target.value });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const publico = Number(form.price_publico);
+    const promo = toMoney(form.price_promo);
+    const proveedor = toMoney(form.price_proveedor);
+    const stock = Number(form.stock);
+    if (!(publico > 0)) return setError('El precio público debe ser mayor a 0.');
+    if (promo !== null && !(promo > 0 && promo < publico)) return setError('El precio de promoción debe ser menor al precio público (o déjalo vacío).');
+    if (proveedor !== null && !(proveedor > 0)) return setError('El precio de proveedor debe ser mayor a 0 (o déjalo vacío).');
+    if (!Number.isInteger(stock) || stock < 0) return setError('El stock debe ser un número entero, 0 o mayor.');
+
+    const changes: Partial<AdminProduct> = { price_proveedor: proveedor };
+    if (!isSheet) {
+      if (!form.name.trim()) return setError('El nombre es obligatorio.');
+      Object.assign(changes, {
+        name: form.name.trim(),
+        description: form.description.trim() || null,
+        brand: form.brand.trim() || null,
+        category_id: form.category_id || null,
+        price_publico: Math.round(publico * 100) / 100,
+        price_promo: promo,
+        stock,
+        image_url: form.image_url.trim() || null,
+      });
+    }
+    setSaving(true);
+    const ok = await onSave(changes);
+    setSaving(false);
+    if (ok) onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="px-6 py-4 border-b border-divider flex justify-between items-center bg-surface-bright">
+          <div>
+            <h2 className="font-bold text-lg text-text-primary">Editar producto</h2>
+            <p className="text-xs font-mono text-text-meta">SKU {product.sku}</p>
+          </div>
+          <button onClick={onClose} className="text-text-secondary hover:text-belia-red">
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <form onSubmit={(e) => void handleSubmit(e)} className="p-6 overflow-y-auto space-y-4">
+          {isSheet && (
+            <p className="text-xs bg-yellow-50 text-yellow-900 border border-yellow-200 rounded-lg p-3">
+              Este producto viene de la hoja de Google: nombre, precios, stock, categoría e imagen se cambian en la hoja
+              (la sincronización reemplazaría lo que edites aquí). Aquí puedes cambiar el precio de proveedor.
+            </p>
+          )}
+          {error && <p className="text-sm text-error bg-error/10 rounded-lg p-3">{error}</p>}
+          <div>
+            <label className="block text-xs font-medium text-text-secondary mb-1">Nombre *</label>
+            <input disabled={isSheet} value={form.name} onChange={set('name')} className={editInput} />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-text-secondary mb-1">Descripción</label>
+            <textarea disabled={isSheet} rows={3} value={form.description} onChange={set('description')} className={editInput} />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Marca</label>
+              <input disabled={isSheet} value={form.brand} onChange={set('brand')} className={editInput} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Stock *</label>
+              <input disabled={isSheet} type="number" min="0" step="1" value={form.stock} onChange={set('stock')} className={editInput} />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Precio público *</label>
+              <input disabled={isSheet} type="number" min="0" step="0.01" value={form.price_publico} onChange={set('price_publico')} className={editInput} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Promoción</label>
+              <input disabled={isSheet} type="number" min="0" step="0.01" placeholder="Sin promo" value={form.price_promo} onChange={set('price_promo')} className={editInput} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Proveedor (B2B)</label>
+              <input type="number" min="0" step="0.01" placeholder="Sin precio" value={form.price_proveedor} onChange={set('price_proveedor')} className={editInput} />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-text-secondary mb-1">Categoría</label>
+            <select disabled={isSheet} value={form.category_id} onChange={set('category_id')} className={editInput}>
+              <option value="">Sin categoría</option>
+              {[...categories].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b))).map(c => <option key={c.id} value={c.id}>{categoryLabel(c)}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-text-secondary mb-1">URL de imagen</label>
+            <input disabled={isSheet} type="url" value={form.image_url} onChange={set('image_url')} className={editInput} />
+            <p className="text-[11px] text-text-meta mt-1">Sin imagen, el producto no se muestra en la tienda.</p>
+          </div>
+          <div className="pt-4 flex justify-end gap-3 border-t border-divider">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text-primary">Cancelar</button>
+            <button type="submit" disabled={saving} className="px-6 py-2 bg-belia-red text-white text-sm font-bold rounded-lg hover:bg-belia-red-deep disabled:opacity-50">
+              {saving ? 'Guardando...' : 'Guardar cambios'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
 
 export function AdminProductsPage() {
   const [products, setProducts] = useState<AdminProduct[]>([]);
@@ -12,8 +155,9 @@ export function AdminProductsPage() {
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
 
-  const [categories, setCategories] = useState<{id: string, name: string, parent_id: string | null}[]>([]);
+  const [categories, setCategories] = useState<Cat[]>([]);
   const [showModal, setShowModal] = useState(false);
+  const [editing, setEditing] = useState<AdminProduct | null>(null);
   const [newProduct, setNewProduct] = useState({
     name: '', sku: '', brand: '', price_publico: '', stock: '', category_id: '', image_url: ''
   });
@@ -114,14 +258,16 @@ export function AdminProductsPage() {
     setSaving(false);
   };
 
-  const updateProduct = async (id: string, changes: Partial<AdminProduct>) => {
+  const updateProduct = async (id: string, changes: Partial<AdminProduct>): Promise<boolean> => {
     const previous = products;
     setProducts(products.map(p => p.id === id ? { ...p, ...changes } : p));
     const { error } = await (supabase.from('products') as any).update(changes).eq('id', id);
     if (error) {
       setProducts(previous);
       alert('No se pudo guardar el cambio: ' + error.message);
+      return false;
     }
+    return true;
   };
 
   const toggleActive = (id: string, current: boolean) => updateProduct(id, { is_active: !current });
@@ -149,6 +295,16 @@ export function AdminProductsPage() {
           </button>
         </div>
       </div>
+
+      {editing && (
+        <EditProductModal
+          product={editing}
+          categories={categories}
+          categoryLabel={categoryLabel}
+          onClose={() => setEditing(null)}
+          onSave={(changes) => updateProduct(editing.id, changes)}
+        />
+      )}
 
       {showModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -257,7 +413,13 @@ export function AdminProductsPage() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <img src={product.image_url || 'https://placehold.co/80x80?text=%20'} alt="" className="w-10 h-10 rounded bg-surface-dim object-contain border border-divider" />
-                        <span className="font-medium text-text-primary line-clamp-2 max-w-[200px]">{product.name}</span>
+                        <div>
+                          <span className="font-medium text-text-primary line-clamp-2 max-w-[200px]">{product.name}</span>
+                          <button onClick={() => setEditing(product)} className="text-xs font-semibold text-belia-red hover:underline flex items-center gap-0.5 mt-0.5">
+                            <span className="material-symbols-outlined text-[14px]">edit</span>
+                            Editar
+                          </button>
+                        </div>
                       </div>
                     </td>
                     <td className="px-6 py-4">

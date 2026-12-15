@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Category } from '../../types/database';
+import { useAuth } from '../../hooks/useAuth';
 
 interface CategoryTree extends Category {
   children: Category[];
@@ -19,6 +20,7 @@ interface MobileMenuProps {
  * Premium glassmorphism overlay, spring physics, and Sephora-like taxonomy.
  */
 export function MobileMenu({ isOpen, onClose, categoryTree, onOpenAuth, isLoggedIn }: MobileMenuProps) {
+  const { signOut } = useAuth();
   return (
     <AnimatePresence>
       {isOpen && (
@@ -148,6 +150,25 @@ export function MobileMenu({ isOpen, onClose, categoryTree, onOpenAuth, isLogged
                     <span className="text-xs font-semibold">Profesionales</span>
                   </Link>
                 </div>
+                {isLoggedIn && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <Link
+                      to="/nueva-contrasena"
+                      onClick={onClose}
+                      className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-divider text-text-secondary hover:border-belia-coral hover:text-belia-red transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[20px]">key</span>
+                      <span className="text-xs font-semibold">Cambiar contraseña</span>
+                    </Link>
+                    <button
+                      onClick={() => { onClose(); void signOut(); }}
+                      className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-divider text-text-secondary hover:border-belia-coral hover:text-belia-red transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[20px]">logout</span>
+                      <span className="text-xs font-semibold">Cerrar sesión</span>
+                    </button>
+                  </div>
+                )}
               </motion.div>
             </div>
           </motion.aside>

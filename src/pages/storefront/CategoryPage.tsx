@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { motion, type Variants } from 'framer-motion';
 import { useProducts } from '../../hooks/useProducts';
@@ -78,14 +78,13 @@ export function CategoryPage() {
   // which could show unrelated items (e.g. make-up inside "Peinado y Estilizado").
   const isCatalogWide = slug === 'todos' || !!query;
   const categoryNotFound = !isCatalogWide && !catsLoading && !category;
-  const { products, loading, loadingMore, hasMore, loadMore, filters, setFilters, error } = useProducts({
+  const { products, loading, loadingMore, hasMore, total, loadMore, filters, setFilters, error } = useProducts({
     categoryId,
     searchQuery: query ?? undefined,
+    promoOnly,
   }, { enabled: isCatalogWide || !!categoryId });
 
   const [supplierProducts, setSupplierProducts] = useState<SupplierProduct[]>([]);
-  // Cache de marcas vistas: se acumula aunque el filtro de precio reduzca los productos.
-  const [allSeenBrands, setAllSeenBrands] = useState<Set<string>>(new Set());
   const observerTarget = useRef<HTMLDivElement>(null);
 
   // Sync categoryId and searchQuery when route changes. Brand/price filters are kept
@@ -96,11 +95,10 @@ export function CategoryPage() {
       categoryId,
       categoryIds: categoryIdsKey ? categoryIdsKey.split(',') : undefined,
       searchQuery: query ?? undefined,
+      promoOnly,
     }));
-    // Reset brand cache when category/search changes
-    setAllSeenBrands(new Set());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categoryId, categoryIdsKey, query]);
+  }, [categoryId, categoryIdsKey, query, promoOnly]);
 
   // Supplier prices — only for the products currently loaded (the RPC would
   // otherwise return the whole catalog, capped at 1000 rows by the API)
@@ -136,17 +134,17 @@ export function CategoryPage() {
     ? displayProducts.filter(p => getValidPromo(p.price_publico, p.price_promo) !== null)
     : displayProducts;
 
-  // Acumula marcas de todos los productos vistos para que no desaparezcan al filtrar
-  const uniqueBrands = useMemo(() => {
-    const newBrands = products.map(p => p.brand).filter(Boolean) as string[];
-    setAllSeenBrands(prev => {
-      const updated = new Set(prev);
-      newBrands.forEach(b => updated.add(b));
-      return updated;
-    });
-    return Array.from(allSeenBrands).sort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products]);
+  // Brands of every product seen in this category/search, so the list does not
+  // shrink when a brand or price filter is applied. Updated during render
+  // (React's "adjust state when props change" pattern), reset when the category changes.
+  const brandKey = `${categoryIdsKey}|${query ?? ''}|${promoOnly}`;
+  const [seenBrands, setSeenBrands] = useState<{ key: string; list: string[] }>({ key: brandKey, list: [] });
+  const knownBrands = seenBrands.key === brandKey ? seenBrands.list : [];
+  const newBrands = [...new Set(products.map(p => p.brand).filter((b): b is string => !!b && !knownBrands.includes(b)))];
+  if (seenBrands.key !== brandKey || newBrands.length > 0) {
+    setSeenBrands({ key: brandKey, list: [...knownBrands, ...newBrands] });
+  }
+  const uniqueBrands = [...knownBrands, ...newBrands].sort();
 
   const categoryName = slug === 'todos'
     ? (query ? `Resultados para "${query}"` : promoOnly ? '🔥 Ofertas Especiales' : 'Todos los productos')
@@ -188,7 +186,10 @@ export function CategoryPage() {
             <div>
               <h1 className="section-title">{categoryName}</h1>
               <p className="text-sm text-text-meta mt-1.5">
-                {loading ? 'Cargando…' : `${filteredProducts.length} producto${filteredProducts.length !== 1 ? 's' : ''}`}
+                {loading ? 'Cargando…' : (() => {
+                  const n = !promoOnly && total !== null ? total : filteredProducts.length;
+                  return `${n} producto${n !== 1 ? 's' : ''}`;
+                })()}
                 {hasActiveFilters && (
                   <span className="ml-2 text-belia-red font-semibold">· Filtros activos</span>
                 )}
@@ -279,9 +280,11 @@ export function CategoryPage() {
               className="flex flex-col items-center justify-center py-24 text-center"
             >
               <span className="text-6xl mb-4" role="img" aria-label="Sin resultados">🔍</span>
-              <h3 className="text-xl font-bold text-belia-charcoal mb-2">Sin resultados</h3>
+              <h3 className="text-xl font-bold text-belia-charcoal mb-2">{promoOnly && !hasActiveFilters ? 'Por ahora no hay ofertas' : 'Sin resultados'}</h3>
               <p className="text-text-secondary text-sm max-w-xs">
-                Intenta ajustando los filtros o explora otra categoría.
+                {promoOnly && !hasActiveFilters
+                  ? 'Vuelve pronto: aquí aparecerán los productos con precio especial.'
+                  : 'Intenta ajustando los filtros o explora otra categoría.'}
               </p>
               <button
                 onClick={() => setFilters(prev => ({ ...prev, brand: undefined, minPrice: undefined, maxPrice: undefined }))}

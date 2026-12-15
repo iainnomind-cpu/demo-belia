@@ -100,6 +100,7 @@ serve(async (req) => {
     // 3. Calculate total securely and check stock
     let totalCents = 0;
     const outOfStockItems = [];
+    const unitCents = new Map<string, number>(); // Price charged per unit, saved with the payment
 
     for (const item of items) {
       const dbProduct = dbProducts.find((p) => p.id === item.product_id);
@@ -125,6 +126,7 @@ serve(async (req) => {
         effectivePrice = dbProduct.price_proveedor;
       }
 
+      unitCents.set(item.product_id, Math.round(effectivePrice * 100));
       totalCents += Math.round(effectivePrice * 100) * item.quantity;
     }
 
@@ -146,7 +148,9 @@ serve(async (req) => {
 
     // 6. The validated cart travels inside the Payment Intent so confirm-order
     // creates the order from what was actually charged, not from the browser.
-    const cart = JSON.stringify(items.map((i) => [i.product_id, i.quantity]));
+    // [product_id, quantity, unit price in cents]: the unit price is the one charged
+    // now, even if the catalog price changes before an OXXO voucher is paid.
+    const cart = JSON.stringify(items.map((i) => [i.product_id, i.quantity, unitCents.get(i.product_id)]));
     const cartMetadata: Record<string, string> = {};
     for (let i = 0; i * METADATA_CHUNK < cart.length; i++) {
       cartMetadata[`cart_${i}`] = cart.slice(i * METADATA_CHUNK, (i + 1) * METADATA_CHUNK);

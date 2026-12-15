@@ -243,7 +243,9 @@ async function processPayment(supabaseAdmin: Admin, pi: Stripe.PaymentIntent, ad
     .sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)))
     .map((k) => pi.metadata[k])
     .join('');
-  const cart = JSON.parse(cartJson || '[]') as Array<[string, number]>;
+  // [product_id, quantity, unit price in cents]. Payments created before the unit
+  // price was stored have only two elements: those use the current catalog price.
+  const cart = JSON.parse(cartJson || '[]') as Array<[string, number, number?]>;
   if (cart.length === 0) {
     throw new Error('El pago no contiene productos');
   }
@@ -256,7 +258,10 @@ async function processPayment(supabaseAdmin: Admin, pi: Stripe.PaymentIntent, ad
     .in('id', cart.map(([id]) => id));
   if (productsError || !products) throw new Error('Error fetching product data');
 
-  const orderItems = cart.map(([productId, quantity]) => {
+  const orderItems = cart.map(([productId, quantity, chargedCents]) => {
+    if (typeof chargedCents === 'number') {
+      return { product_id: productId, quantity, unit_price: chargedCents / 100 };
+    }
     const p = products.find((x) => x.id === productId);
     const unitPrice = !p ? 0
       : isB2B && p.price_proveedor ? p.price_proveedor

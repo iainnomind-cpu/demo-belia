@@ -3,12 +3,22 @@ import { persist } from 'zustand/middleware';
 import type { CartItem, Product } from '../types/database';
 import { getValidPromo } from '../lib/pricing';
 
+export interface CartPriceUpdate {
+  product_id: string;
+  price_publico: number;
+  price_promo: number | null;
+  price_proveedor: number | null;
+  stock: number;
+}
+
 interface CartState {
   items: CartItem[];
   addToCart: (product: Product, quantity?: number, supplierPrice?: number | null) => void;
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, delta: number) => void;
   clearCart: () => void;
+  /** Replaces the saved prices/stock with fresh ones; products missing from `fresh` are removed */
+  refreshPrices: (fresh: CartPriceUpdate[]) => void;
   isCartOpen: boolean;
   setIsCartOpen: (isOpen: boolean) => void;
   checkoutSuccess: boolean;
@@ -73,6 +83,21 @@ export const useCartStore = create<CartState>()(persist((set) => ({
   })),
 
   clearCart: () => set({ items: [] }),
+
+  refreshPrices: (fresh) => set((state) => ({
+    items: state.items.flatMap((item) => {
+      const p = fresh.find((f) => f.product_id === item.product_id);
+      if (!p || p.stock <= 0) return []; // No longer sold or sold out
+      return [{
+        ...item,
+        price_publico: p.price_publico,
+        price_promo: getValidPromo(p.price_publico, p.price_promo),
+        price_proveedor: p.price_proveedor,
+        stock: p.stock,
+        quantity: Math.min(item.quantity, p.stock),
+      }];
+    }),
+  })),
   setIsCartOpen: (isOpen) => set({ isCartOpen: isOpen }),
   setCheckoutSuccess: (status) => set({ checkoutSuccess: status })
 }), {
