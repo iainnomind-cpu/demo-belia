@@ -71,8 +71,8 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
       setError('Las contraseñas no coinciden.');
       return;
     }
-    if (password.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres.');
+    if (password.length < 8) {
+      setError('La contraseña debe tener al menos 8 caracteres.');
       return;
     }
     setIsSubmitting(true);
@@ -307,7 +307,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
                           required
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Mínimo 6 caracteres"
+                          placeholder="Mínimo 8 caracteres"
                           className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-divider focus:border-belia-red focus:ring-2 focus:ring-belia-red/20 outline-none text-sm transition-all"
                         />
                       </div>

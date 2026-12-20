@@ -4,7 +4,7 @@
 // and sends a welcome email via Gmail SMTP.
 
 import { serve } from 'https://deno.land/std@0.208.0/http/server.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.110.2';
 import nodemailer from 'npm:nodemailer@6.9.16';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -21,7 +21,8 @@ const corsHeaders = {
 // file in the Supabase dashboard. Port 465 (SMTPS) — Supabase blocks 25 and 587.
 const GMAIL_USER = Deno.env.get('GMAIL_USER');
 const GMAIL_APP_PASSWORD = Deno.env.get('GMAIL_APP_PASSWORD');
-const DEFAULT_SITE_URL = Deno.env.get('SITE_URL') ?? 'https://demo-belia.vercel.app';
+// Links in emails always point here, never to an address taken from the request
+const SITE_URL = (Deno.env.get('SITE_URL') ?? 'https://demo-belia.vercel.app').replace(/\/+$/, '');
 
 interface BusinessInfo { nombre_comercial?: string; email?: string; whatsapp?: string; telefono?: string; razon_social?: string }
 
@@ -177,7 +178,6 @@ async function handleRequest(req: Request): Promise<Response> {
     // 5. Welcome email. The account already exists at this point, so an email
     // failure must not look like a failed approval: the admin gets the
     // temporary password back to share it manually.
-    const siteUrl = req.headers.get('origin') ?? DEFAULT_SITE_URL;
     try {
       const biz = await loadBusinessInfo(supabaseAdmin);
       const store = biz.nombre_comercial || 'Belia';
@@ -194,7 +194,7 @@ async function handleRequest(req: Request): Promise<Response> {
         <p style="font-size:14px;line-height:1.5">Tu solicitud para unirte a la red de profesionales de ${esc(store)} fue <strong>aprobada</strong>.
         Al iniciar sesión verás los precios preferenciales para mayoristas.</p>
         ${credentials}
-        <p style="margin:24px 0 0"><a href="${esc(siteUrl)}/login" style="background:#F6423C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;font-size:14px;display:inline-block">Iniciar sesión</a></p>`));
+        <p style="margin:24px 0 0"><a href="${esc(SITE_URL)}/login" style="background:#F6423C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;font-size:14px;display:inline-block">Iniciar sesión</a></p>`));
       if (!sent) throw new Error('Gmail secrets not set');
     } catch (mailErr) {
       console.error('Welcome email failed:', mailErr);

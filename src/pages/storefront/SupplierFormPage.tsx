@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 
+// Same limits as the suppliers_field_lengths constraint (migration 0013)
+const MAX = { company_name: 150, contact_name: 120, email: 254, phone: 30, rfc: 20, category_interest: 1000 };
+
 export function SupplierFormPage() {
   const [formData, setFormData] = useState({
     company_name: '',
@@ -14,35 +17,43 @@ export function SupplierFormPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Hidden field: people never see it, bots that fill every input do
+  const [website, setWebsite] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     setError(null);
 
+    if (website) {
+      setSuccess(true);
+      setIsSubmitting(false);
+      return;
+    }
+
     try {
       const { error: insertError } = await supabase
         .from('suppliers')
         .insert({
-          company_name: formData.company_name,
-          contact_name: formData.contact_name,
-          email: formData.email,
-          phone: formData.phone,
-          rfc: formData.rfc,
-          category_interest: formData.category_interest,
+          company_name: formData.company_name.trim(),
+          contact_name: formData.contact_name.trim(),
+          email: formData.email.trim().toLowerCase(),
+          phone: formData.phone.trim(),
+          rfc: formData.rfc.trim().toUpperCase(),
+          category_interest: formData.category_interest.trim(),
           status: 'pendiente'
-        } as any);
+        } as never);
 
-      if (insertError) {
-        if (insertError.code === '23505') {
-          throw new Error('Ya existe una solicitud registrada con este correo. Te contactaremos pronto.');
-        }
-        throw insertError;
+      // 23505 = a request with this email already exists. Same answer as a new request,
+      // so the form does not reveal who has already applied.
+      if (insertError && insertError.code !== '23505') {
+        console.error('Supplier request failed:', insertError);
+        throw new Error('No pudimos enviar tu solicitud. Revisa los datos e intenta de nuevo.');
       }
 
       setSuccess(true);
-    } catch (err: any) {
-      setError(err.message || 'Error al enviar la solicitud. Por favor intenta de nuevo.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos enviar tu solicitud. Intenta de nuevo.');
     } finally {
       setIsSubmitting(false);
     }
@@ -57,7 +68,7 @@ export function SupplierFormPage() {
           </div>
           <h2 className="text-3xl font-headline-lg font-bold text-text-primary mb-4">¡Solicitud Enviada!</h2>
           <p className="text-text-secondary mb-8 leading-relaxed">
-            Hemos recibido tu información. Nuestro equipo revisará tu solicitud y se pondrá en contacto contigo a través del correo <strong>{formData.email}</strong> en los próximos 2 días hábiles para habilitar tu cuenta con precios preferenciales.
+            Hemos recibido tu información. Nuestro equipo revisará tu solicitud y se pondrá en contacto contigo a través del correo <strong>{formData.email}</strong> en los próximos 2 días hábiles para habilitar tu cuenta con precios preferenciales. Si ya habías enviado una solicitud con este correo, no necesitas enviarla otra vez.
           </p>
           <a href="/" className="inline-block bg-belia-red text-white font-bold py-3 px-8 rounded-lg hover:bg-belia-red-deep transition-colors">
             Volver a inicio
@@ -90,19 +101,26 @@ export function SupplierFormPage() {
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="p-8">
+          <form onSubmit={handleSubmit} className="p-8 relative">
             {error && (
               <div className="bg-error/10 border border-error text-error p-4 rounded-lg mb-6 text-sm">
                 {error}
               </div>
             )}
 
+            <div className="absolute -left-[9999px]" aria-hidden="true">
+              <label>
+                Sitio web
+                <input type="text" tabIndex={-1} autoComplete="off" value={website} onChange={e => setWebsite(e.target.value)} />
+              </label>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
               <div className="md:col-span-2">
                 <label className="block text-sm font-medium text-text-primary mb-1">Nombre del Salón o Empresa *</label>
                 <input
                   type="text" required
-                  value={formData.company_name}
+                  value={formData.company_name} maxLength={MAX.company_name}
                   onChange={e => setFormData({...formData, company_name: e.target.value})}
                   className="w-full border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red"
                 />
@@ -112,7 +130,7 @@ export function SupplierFormPage() {
                 <label className="block text-sm font-medium text-text-primary mb-1">Nombre del Contacto *</label>
                 <input
                   type="text" required
-                  value={formData.contact_name}
+                  value={formData.contact_name} maxLength={MAX.contact_name}
                   onChange={e => setFormData({...formData, contact_name: e.target.value})}
                   className="w-full border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red"
                 />
@@ -122,7 +140,7 @@ export function SupplierFormPage() {
                 <label className="block text-sm font-medium text-text-primary mb-1">RFC (Opcional)</label>
                 <input
                   type="text"
-                  value={formData.rfc}
+                  value={formData.rfc} maxLength={MAX.rfc}
                   onChange={e => setFormData({...formData, rfc: e.target.value})}
                   className="w-full border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red uppercase"
                   placeholder="ABCD123456789"
@@ -133,7 +151,7 @@ export function SupplierFormPage() {
                 <label className="block text-sm font-medium text-text-primary mb-1">Correo Electrónico *</label>
                 <input
                   type="email" required
-                  value={formData.email}
+                  value={formData.email} maxLength={MAX.email}
                   onChange={e => setFormData({...formData, email: e.target.value})}
                   className="w-full border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red"
                 />
@@ -143,7 +161,7 @@ export function SupplierFormPage() {
                 <label className="block text-sm font-medium text-text-primary mb-1">Teléfono (WhatsApp) *</label>
                 <input
                   type="tel" required
-                  value={formData.phone}
+                  value={formData.phone} maxLength={MAX.phone}
                   onChange={e => setFormData({...formData, phone: e.target.value})}
                   className="w-full border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red"
                 />
@@ -153,7 +171,7 @@ export function SupplierFormPage() {
                 <label className="block text-sm font-medium text-text-primary mb-1">¿Qué categorías de productos te interesan principalmente?</label>
                 <textarea
                   rows={3}
-                  value={formData.category_interest}
+                  value={formData.category_interest} maxLength={MAX.category_interest}
                   onChange={e => setFormData({...formData, category_interest: e.target.value})}
                   className="w-full border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red"
                   placeholder="Ej. Mobiliario, Cuidado del Cabello, Herramientas..."

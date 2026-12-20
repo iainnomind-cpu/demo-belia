@@ -2,8 +2,17 @@ import { Link } from 'react-router-dom';
 import { useBusinessInfo, whatsappUrl } from '../../hooks/useSiteContent';
 import { useCategories } from '../../hooks/useCategories';
 
+// Social links are typed in the admin: only real https links are shown
+// (a "javascript:" or other scheme would run when clicked).
+const httpsOnly = (url?: string) => {
+  const value = url?.trim();
+  return value && /^https:\/\/[^\s]+$/i.test(value) ? value : null;
+};
+
 export function Footer() {
   const info = useBusinessInfo();
+  const instagram = httpsOnly(info.instagram);
+  const facebook = httpsOnly(info.facebook);
   const { categoryTree } = useCategories();
   const year = new Date().getFullYear();
 
@@ -21,11 +30,11 @@ export function Footer() {
                 <span className="material-symbols-outlined text-[18px]">chat</span>
               </a>
             )}
-            {info.instagram && (
-              <a href={info.instagram} target="_blank" rel="noopener noreferrer" className="w-9 h-9 rounded-full bg-white/10 hover:bg-belia-red flex items-center justify-center transition-colors text-[11px] font-bold" aria-label="Instagram">IG</a>
+            {instagram && (
+              <a href={instagram} target="_blank" rel="noopener noreferrer" className="w-9 h-9 rounded-full bg-white/10 hover:bg-belia-red flex items-center justify-center transition-colors text-[11px] font-bold" aria-label="Instagram">IG</a>
             )}
-            {info.facebook && (
-              <a href={info.facebook} target="_blank" rel="noopener noreferrer" className="w-9 h-9 rounded-full bg-white/10 hover:bg-belia-red flex items-center justify-center transition-colors text-[11px] font-bold" aria-label="Facebook">FB</a>
+            {facebook && (
+              <a href={facebook} target="_blank" rel="noopener noreferrer" className="w-9 h-9 rounded-full bg-white/10 hover:bg-belia-red flex items-center justify-center transition-colors text-[11px] font-bold" aria-label="Facebook">FB</a>
             )}
           </div>
         </div>

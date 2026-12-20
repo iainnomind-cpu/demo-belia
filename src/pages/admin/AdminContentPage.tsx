@@ -26,8 +26,8 @@ const BUSINESS_FIELDS: { key: keyof BusinessInfo; label: string; help?: string; 
   { key: 'horario', label: 'Horario de atención' },
   { key: 'tiempo_entrega', label: 'Tiempo de entrega', help: 'Se muestra en la política de envíos. Ej: 3 a 7 días hábiles' },
   { key: 'dias_devolucion', label: 'Días para devoluciones', help: 'Ej: 15' },
-  { key: 'instagram', label: 'Instagram (URL completa)' },
-  { key: 'facebook', label: 'Facebook (URL completa)' },
+  { key: 'instagram', label: 'Instagram (URL completa, empieza con https://)' },
+  { key: 'facebook', label: 'Facebook (URL completa, empieza con https://)' },
 ];
 
 const SETTING_LABELS: Record<string, { label: string; help: string }> = {

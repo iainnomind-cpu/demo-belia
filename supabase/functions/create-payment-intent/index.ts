@@ -4,7 +4,7 @@
 // and optionally calls envía.com API for shipping costs.
 
 import { serve } from 'https://deno.land/std@0.208.0/http/server.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.110.2';
 import Stripe from 'https://esm.sh/stripe@14.10.0?target=deno';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -27,6 +27,14 @@ const json = (body: unknown, status = 200) =>
 const SHIPPING_COST_CENTS = 15000;        // $150.00 MXN
 const FREE_SHIPPING_FROM_CENTS = 150000;  // $1,500.00 MXN
 const METADATA_CHUNK = 450;               // Stripe metadata values are limited to 500 chars
+// OXXO vouchers reserve stock until they are paid or expire: keep that window short
+// and limit how many unpaid vouchers one account can hold (same limit in confirm-order).
+const OXXO_EXPIRES_AFTER_DAYS = 1;
+const MAX_PENDING_VOUCHERS = 2;
+const PENDING_PAYMENT = 'Pendiente de pago';
+
+/** A message written for the customer: safe to show as is. Any other error gets a generic message. */
+class PublicError extends Error {}
 
 // Pesos saved by the admin → cents. Blank or invalid values use the default.
 const toCents = (value: unknown, fallback: number) => {
@@ -53,33 +61,59 @@ serve(async (req) => {
   }
 
   if (!STRIPE_SECRET_KEY) {
-    return json({ error: 'Falta el secret STRIPE_SECRET_KEY en Supabase.' }, 500);
+    console.error('Missing STRIPE_SECRET_KEY secret');
+    return json({ error: 'Los pagos no están disponibles en este momento. Intenta más tarde.' }, 500);
   }
 
   const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
   try {
-    const { items } = await req.json() as { items?: Array<{ product_id: string; quantity: number; name?: string }> };
-
-    if (!items || !items.length) {
-      throw new Error('El carrito está vacío');
-    }
-
-    // Quantities come from the browser: reject anything that is not a positive integer
-    // (a negative quantity would otherwise lower the total).
-    for (const item of items) {
-      if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 999) {
-        throw new Error('Cantidad inválida en el carrito');
-      }
-    }
-
     // 1. Validate user
     const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(
       authHeader.replace('Bearer ', '')
     );
 
     if (authError || !user) {
-      throw new Error('Invalid authentication token');
+      return json({ error: 'Tu sesión expiró. Vuelve a iniciar sesión.' }, 401);
+    }
+
+    const body = await req.json().catch(() => null) as { items?: Array<{ product_id: string; quantity: number; name?: string }> } | null;
+    const rawItems = Array.isArray(body?.items) ? body!.items! : [];
+
+    if (!rawItems.length) {
+      throw new PublicError('El carrito está vacío');
+    }
+
+    // Quantities come from the browser: reject anything that is not a positive integer
+    // (a negative quantity would otherwise lower the total).
+    for (const item of rawItems) {
+      if (typeof item?.product_id !== 'string' || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 999) {
+        throw new PublicError('Cantidad inválida en el carrito');
+      }
+    }
+
+    // The same product on two lines is one product: add the quantities up,
+    // otherwise each line would pass the stock check on its own.
+    const merged = new Map<string, { product_id: string; quantity: number; name?: string }>();
+    for (const item of rawItems) {
+      const line = merged.get(item.product_id);
+      if (line) line.quantity += item.quantity;
+      else merged.set(item.product_id, { product_id: item.product_id, quantity: item.quantity, name: item.name });
+    }
+    const items = [...merged.values()];
+    if (items.some((i) => i.quantity > 999)) {
+      throw new PublicError('Cantidad inválida en el carrito');
+    }
+
+    // Unpaid OXXO vouchers reserve stock: one account cannot hold too many at once
+    const { count: pendingVouchers, error: pendingError } = await supabaseAdmin
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .eq('status', PENDING_PAYMENT);
+    if (pendingError) throw pendingError;
+    if ((pendingVouchers ?? 0) >= MAX_PENDING_VOUCHERS) {
+      throw new PublicError(`Tienes ${pendingVouchers} fichas OXXO sin pagar. Págalas o espera a que venzan para hacer un pedido nuevo.`);
     }
 
     // 2. Fetch fresh prices/stock from DB to prevent tampering.
@@ -92,7 +126,7 @@ serve(async (req) => {
       .in('id', productIds);
 
     if (dbError || !dbProducts) {
-      throw new Error('Error fetching product data');
+      throw dbError ?? new Error('Product query returned no data');
     }
 
     const isProveedor = user.app_metadata?.role === 'proveedor';
@@ -107,7 +141,7 @@ serve(async (req) => {
 
       // Same rule as the storefront: inactive products or products without a photo are not sold
       if (!dbProduct || !dbProduct.is_active || !dbProduct.image_url) {
-        throw new Error(`Un producto del carrito ya no está disponible${item.name ? `: ${item.name}` : ''}`);
+        throw new PublicError(`Un producto del carrito ya no está disponible${(dbProduct?.name ?? item.name) ? `: ${dbProduct?.name ?? item.name}` : ''}`);
       }
 
       // Concurrency/Race Condition Check
@@ -156,7 +190,7 @@ serve(async (req) => {
       cartMetadata[`cart_${i}`] = cart.slice(i * METADATA_CHUNK, (i + 1) * METADATA_CHUNK);
     }
     if (Object.keys(cartMetadata).length > 45) {
-      throw new Error('El carrito tiene demasiados productos distintos para un solo pedido');
+      throw new PublicError('El carrito tiene demasiados productos distintos para un solo pedido');
     }
 
     const stripe = new Stripe(STRIPE_SECRET_KEY, {
@@ -168,6 +202,7 @@ serve(async (req) => {
       amount: totalCents,
       currency: 'mxn',
       automatic_payment_methods: { enabled: true },
+      payment_method_options: { oxxo: { expires_after_days: OXXO_EXPIRES_AFTER_DAYS } },
       metadata: {
         user_id: user.id,
         is_b2b: isProveedor ? 'true' : 'false',
@@ -183,8 +218,11 @@ serve(async (req) => {
     });
 
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error('Payment intent error:', message);
-    return json({ error: message }, 400);
+    if (err instanceof PublicError) {
+      return json({ error: err.message }, 400);
+    }
+    // Database or Stripe details stay in the function logs, never reach the browser
+    console.error('Payment intent error:', err);
+    return json({ error: 'No se pudo preparar el pago. Intenta de nuevo en unos minutos.' }, 500);
   }
 });

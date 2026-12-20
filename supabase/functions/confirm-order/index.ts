@@ -10,7 +10,7 @@
 // Idempotent: calling it twice for the same payment returns the same order.
 
 import { serve } from 'https://deno.land/std@0.208.0/http/server.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.110.2';
 import Stripe from 'https://esm.sh/stripe@14.10.0?target=deno';
 import nodemailer from 'npm:nodemailer@6.9.16';
 
@@ -20,6 +20,11 @@ const STRIPE_SECRET_KEY = Deno.env.get('STRIPE_SECRET_KEY');
 const STRIPE_WEBHOOK_SECRET = Deno.env.get('STRIPE_WEBHOOK_SECRET');
 
 const PENDING_PAYMENT = 'Pendiente de pago';
+// Same limit as create-payment-intent: unpaid OXXO vouchers one account can hold
+const MAX_PENDING_VOUCHERS = 2;
+
+/** A message written for the customer: safe to show as is. Any other error gets a generic message. */
+class PublicError extends Error {}
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -42,7 +47,8 @@ const validPromo = (publico: number, promo: number | null) =>
 // file in the Supabase dashboard. Port 465 (SMTPS) — Supabase blocks 25 and 587.
 const GMAIL_USER = Deno.env.get('GMAIL_USER');
 const GMAIL_APP_PASSWORD = Deno.env.get('GMAIL_APP_PASSWORD');
-const DEFAULT_SITE_URL = Deno.env.get('SITE_URL') ?? 'https://demo-belia.vercel.app';
+// Links in emails always point here, never to an address taken from the request
+const SITE_URL = (Deno.env.get('SITE_URL') ?? 'https://demo-belia.vercel.app').replace(/\/+$/, '');
 
 interface BusinessInfo { nombre_comercial?: string; email?: string; whatsapp?: string; telefono?: string; razon_social?: string }
 
@@ -123,7 +129,7 @@ const addressFromPayment = (pi: Stripe.PaymentIntent): ShippingAddress => ({
 // A failed email never fails the order (the payment is already done).
 
 /** Confirmation to the customer + new-order notice to the store */
-async function sendPaidEmails(supabaseAdmin: Admin, orderId: string, pi: Stripe.PaymentIntent, siteUrl: string) {
+async function sendPaidEmails(supabaseAdmin: Admin, orderId: string, pi: Stripe.PaymentIntent) {
   try {
     const { data: order } = await supabaseAdmin.from('orders').select('shipping_address').eq('id', orderId).single();
     const { data: items } = await supabaseAdmin
@@ -153,14 +159,14 @@ async function sendPaidEmails(supabaseAdmin: Admin, orderId: string, pi: Stripe.
       sends.push(sendMail(store, address.email, `Confirmación de tu pedido #${number}`, emailLayout(biz, `¡Gracias por tu compra, ${esc(String(address.name).split(' ')[0])}!`, `
         <p style="font-size:14px;line-height:1.5">Recibimos tu pago y ya estamos preparando tu pedido <strong>#${number}</strong>. Te avisaremos por correo cuando sea enviado.</p>
         ${summary}${shippingBlock}
-        <p style="margin:24px 0 0"><a href="${esc(siteUrl)}/pedido/${orderId}" style="background:#F6423C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;font-size:14px;display:inline-block">Ver mi pedido</a></p>`)));
+        <p style="margin:24px 0 0"><a href="${esc(SITE_URL)}/pedido/${orderId}" style="background:#F6423C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;font-size:14px;display:inline-block">Ver mi pedido</a></p>`)));
     }
     const storeEmail = biz.email || GMAIL_USER;
     if (storeEmail) {
       sends.push(sendMail(store, storeEmail, `🛍️ Nuevo pedido #${number} — ${money(pi.amount / 100)}`, emailLayout(biz, `Nuevo pedido #${number}`, `
         <p style="font-size:14px;line-height:1.5">Cliente: <strong>${esc(address.name)}</strong> · ${esc(address.email)} · ${esc(address.phone)}<br>Tipo: ${isB2B ? 'Mayoreo (B2B)' : 'Público'}</p>
         ${summary}${shippingBlock}
-        <p style="margin:24px 0 0"><a href="${esc(siteUrl)}/admin/orders" style="background:#232323;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;font-size:14px;display:inline-block">Abrir en el administrador</a></p>`)));
+        <p style="margin:24px 0 0"><a href="${esc(SITE_URL)}/admin/orders" style="background:#232323;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;font-size:14px;display:inline-block">Abrir en el administrador</a></p>`)));
     }
     const results = await Promise.allSettled(sends);
     results.forEach((r) => { if (r.status === 'rejected') console.error('Order email failed:', r.reason); });
@@ -183,14 +189,14 @@ async function sendVoucherEmail(supabaseAdmin: Admin, to: string | undefined, su
 // ── Order lifecycle ──────────────────────────────────────────
 
 /** Voucher paid. The status filter makes only one caller win, so emails go out once. */
-async function markPaid(supabaseAdmin: Admin, orderId: string, pi: Stripe.PaymentIntent, siteUrl: string) {
+async function markPaid(supabaseAdmin: Admin, orderId: string, pi: Stripe.PaymentIntent) {
   const { data: updated } = await supabaseAdmin
     .from('orders')
     .update({ status: 'Procesando', updated_at: new Date().toISOString() })
     .eq('id', orderId)
     .eq('status', PENDING_PAYMENT)
     .select('id');
-  if (updated?.length) await sendPaidEmails(supabaseAdmin, orderId, pi, siteUrl);
+  if (updated?.length) await sendPaidEmails(supabaseAdmin, orderId, pi);
 }
 
 /** Voucher expired or cancelled: free the reserved stock. No-op for orders that are not pending. */
@@ -220,7 +226,7 @@ async function cancelPending(supabaseAdmin: Admin, paymentIntentId: string) {
 }
 
 /** Creates the order for a paid payment or an issued OXXO voucher, or finds the one that exists. */
-async function processPayment(supabaseAdmin: Admin, pi: Stripe.PaymentIntent, address: ShippingAddress, siteUrl: string): Promise<string> {
+async function processPayment(supabaseAdmin: Admin, stripe: Stripe, pi: Stripe.PaymentIntent, address: ShippingAddress): Promise<string> {
   const paid = pi.status === 'succeeded';
 
   // Already created (retry, webhook + browser, page reload after redirect, double click)
@@ -230,12 +236,27 @@ async function processPayment(supabaseAdmin: Admin, pi: Stripe.PaymentIntent, ad
     .eq('stripe_payment_intent', pi.id)
     .maybeSingle();
   if (existing) {
-    if (paid) await markPaid(supabaseAdmin, existing.id, pi, siteUrl);
+    if (paid) await markPaid(supabaseAdmin, existing.id, pi);
     return existing.id;
   }
 
   if (!address.name?.trim() || !address.phone?.trim() || !address.street?.trim() || !address.city?.trim() || !address.state?.trim() || !address.zip?.trim()) {
-    throw new Error('La dirección de envío está incompleta');
+    throw new PublicError('La dirección de envío está incompleta');
+  }
+
+  // A new unpaid voucher would reserve stock: refuse it if the account already holds
+  // too many (vouchers created before the limit was reached in create-payment-intent).
+  if (!paid) {
+    const { count, error: countError } = await supabaseAdmin
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', pi.metadata.user_id)
+      .eq('status', PENDING_PAYMENT);
+    if (countError) throw countError;
+    if ((count ?? 0) >= MAX_PENDING_VOUCHERS) {
+      await stripe.paymentIntents.cancel(pi.id).catch((e: unknown) => console.error('Could not cancel voucher', pi.id, e));
+      throw new PublicError(`Tienes ${count} fichas OXXO sin pagar, así que cancelamos esta ficha. Paga las anteriores o espera a que venzan.`);
+    }
   }
 
   const cartJson = Object.keys(pi.metadata)
@@ -247,7 +268,7 @@ async function processPayment(supabaseAdmin: Admin, pi: Stripe.PaymentIntent, ad
   // price was stored have only two elements: those use the current catalog price.
   const cart = JSON.parse(cartJson || '[]') as Array<[string, number, number?]>;
   if (cart.length === 0) {
-    throw new Error('El pago no contiene productos');
+    throw new PublicError('El pago no contiene productos');
   }
 
   // ── Unit price snapshot (same rules as create-payment-intent) ──
@@ -256,7 +277,7 @@ async function processPayment(supabaseAdmin: Admin, pi: Stripe.PaymentIntent, ad
     .from('products')
     .select('id, name, sku, price_publico, price_promo, price_proveedor')
     .in('id', cart.map(([id]) => id));
-  if (productsError || !products) throw new Error('Error fetching product data');
+  if (productsError || !products) throw productsError ?? new Error('Product query returned no data');
 
   const orderItems = cart.map(([productId, quantity, chargedCents]) => {
     if (typeof chargedCents === 'number') {
@@ -294,10 +315,10 @@ async function processPayment(supabaseAdmin: Admin, pi: Stripe.PaymentIntent, ad
     const { data: race } = await supabaseAdmin
       .from('orders').select('id').eq('stripe_payment_intent', pi.id).maybeSingle();
     if (race) {
-      if (paid) await markPaid(supabaseAdmin, race.id, pi, siteUrl);
+      if (paid) await markPaid(supabaseAdmin, race.id, pi);
       return race.id;
     }
-    throw new Error(`No se pudo crear el pedido: ${orderError.message}`);
+    throw orderError;
   }
 
   const { error: itemsError } = await supabaseAdmin
@@ -317,13 +338,13 @@ async function processPayment(supabaseAdmin: Admin, pi: Stripe.PaymentIntent, ad
   }
 
   if (paid) {
-    await sendPaidEmails(supabaseAdmin, order.id, pi, siteUrl);
+    await sendPaidEmails(supabaseAdmin, order.id, pi);
   } else {
     const number = String(order.id).split('-')[0].toUpperCase();
     await sendVoucherEmail(supabaseAdmin, email,
       `Tu ficha OXXO del pedido #${number}`, 'Paga tu ficha en OXXO',
       `<p style="font-size:14px;line-height:1.5">Apartamos tus productos del pedido <strong>#${number}</strong> por <strong>${money(pi.amount / 100)}</strong>. Paga en efectivo en cualquier OXXO antes de que venza la ficha; empezaremos a prepararlo cuando se confirme tu pago.</p>
-       <p style="margin:24px 0 0"><a href="${esc(voucherUrl(pi) ?? `${siteUrl}/pedido/${order.id}`)}" style="background:#F6423C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;font-size:14px;display:inline-block">Ver mi ficha</a></p>`);
+       <p style="margin:24px 0 0"><a href="${esc(voucherUrl(pi) ?? `${SITE_URL}/pedido/${order.id}`)}" style="background:#F6423C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;font-size:14px;display:inline-block">Ver mi ficha</a></p>`);
   }
 
   return order.id;
@@ -332,7 +353,8 @@ async function processPayment(supabaseAdmin: Admin, pi: Stripe.PaymentIntent, ad
 // ── Stripe webhook ───────────────────────────────────────────
 async function handleWebhook(req: Request, stripe: Stripe, supabaseAdmin: Admin, signature: string): Promise<Response> {
   if (!STRIPE_WEBHOOK_SECRET) {
-    return json({ error: 'Falta el secret STRIPE_WEBHOOK_SECRET en Supabase.' }, 500);
+    console.error('Missing STRIPE_WEBHOOK_SECRET secret');
+    return json({ error: 'Webhook not configured' }, 500);
   }
 
   let event: Stripe.Event;
@@ -352,7 +374,13 @@ async function handleWebhook(req: Request, stripe: Stripe, supabaseAdmin: Admin,
   if (!pi.metadata?.user_id) return json({ received: true }); // Not a store checkout
 
   if (pi.status === 'succeeded' || isOxxoPending(pi)) {
-    await processPayment(supabaseAdmin, pi, addressFromPayment(pi), DEFAULT_SITE_URL);
+    try {
+      await processPayment(supabaseAdmin, stripe, pi, addressFromPayment(pi));
+    } catch (err) {
+      // A refused voucher or an incomplete address will not change if Stripe retries
+      if (!(err instanceof PublicError)) throw err;
+      console.warn('Webhook payment not processed:', pi.id, err.message);
+    }
   } else if (event.type === 'payment_intent.payment_failed' || event.type === 'payment_intent.canceled') {
     await cancelPending(supabaseAdmin, pi.id);
   }
@@ -367,7 +395,8 @@ serve(async (req) => {
     return json({ error: 'Method not allowed' }, 405);
   }
   if (!STRIPE_SECRET_KEY) {
-    return json({ error: 'Falta el secret STRIPE_SECRET_KEY en Supabase.' }, 500);
+    console.error('Missing STRIPE_SECRET_KEY secret');
+    return json({ error: 'Los pagos no están disponibles en este momento. Intenta más tarde.' }, 500);
   }
 
   const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
@@ -391,15 +420,15 @@ serve(async (req) => {
       authHeader.replace('Bearer ', '')
     );
     if (authError || !user) {
-      return json({ error: 'Invalid authentication token' }, 401);
+      return json({ error: 'Tu sesión expiró. Vuelve a iniciar sesión.' }, 401);
     }
 
-    const { payment_intent_id, shipping_address } = await req.json() as {
+    const { payment_intent_id, shipping_address } = (await req.json().catch(() => ({}))) as {
       payment_intent_id?: string;
       shipping_address?: ShippingAddress;
     };
 
-    if (!payment_intent_id) {
+    if (typeof payment_intent_id !== 'string' || !payment_intent_id.startsWith('pi_')) {
       return json({ error: 'Falta payment_intent_id' }, 400);
     }
 
@@ -413,14 +442,15 @@ serve(async (req) => {
       return json({ error: `El pago no se ha completado (estado: ${pi.status})` }, 409);
     }
 
-    const orderId = await processPayment(
-      supabaseAdmin, pi, shipping_address ?? addressFromPayment(pi), req.headers.get('origin') ?? DEFAULT_SITE_URL,
-    );
+    const orderId = await processPayment(supabaseAdmin, stripe, pi, shipping_address ?? addressFromPayment(pi));
     return json({ success: true, order_id: orderId });
 
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error('confirm-order error:', message);
-    return json({ error: message }, 500);
+    if (err instanceof PublicError) {
+      return json({ error: err.message }, 400);
+    }
+    // Database or Stripe details stay in the function logs, never reach the browser
+    console.error('confirm-order error:', err);
+    return json({ error: 'No pudimos registrar tu pedido. Si ya se hizo el cargo, escríbenos y lo revisamos.' }, 500);
   }
 });

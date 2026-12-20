@@ -130,7 +130,7 @@ function CheckoutForm({
         } catch (orderErr) {
           // The card WAS charged: never tell the customer to pay again
           const msg = orderErr instanceof Error ? orderErr.message : String(orderErr);
-          throw new Error(`Tu pago se realizó correctamente, pero hubo un problema registrando el pedido (${msg}). Contáctanos con este folio: ${result.paymentIntent.id}`);
+          throw new Error(`Tu pago se realizó correctamente, pero hubo un problema registrando el pedido (${msg}). Contáctanos con este folio: ${result.paymentIntent.id}`, { cause: orderErr });
         }
 
         try { sessionStorage.removeItem(ADDRESS_STORAGE_KEY); } catch { /* ignore */ }

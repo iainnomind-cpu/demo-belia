@@ -3,7 +3,7 @@
 // (Enviado / Entregado / Cancelado). Called from the admin orders page.
 
 import { serve } from 'https://deno.land/std@0.208.0/http/server.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.110.2';
 import nodemailer from 'npm:nodemailer@6.9.16';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -26,7 +26,8 @@ const json = (body: unknown, status = 200) =>
 // file in the Supabase dashboard. Port 465 (SMTPS) — Supabase blocks 25 and 587.
 const GMAIL_USER = Deno.env.get('GMAIL_USER');
 const GMAIL_APP_PASSWORD = Deno.env.get('GMAIL_APP_PASSWORD');
-const DEFAULT_SITE_URL = Deno.env.get('SITE_URL') ?? 'https://demo-belia.vercel.app';
+// Links in emails always point here, never to an address taken from the request
+const SITE_URL = (Deno.env.get('SITE_URL') ?? 'https://demo-belia.vercel.app').replace(/\/+$/, '');
 
 interface BusinessInfo { nombre_comercial?: string; email?: string; whatsapp?: string; telefono?: string; razon_social?: string }
 
@@ -135,7 +136,6 @@ serve(async (req) => {
 
     const biz = await loadBusinessInfo(supabase);
     const store = biz.nombre_comercial || 'Belia';
-    const siteUrl = req.headers.get('origin') ?? DEFAULT_SITE_URL;
     const number = String(order.id).split('-')[0].toUpperCase();
     const tracking = (order.tracking_info as { text?: string } | null)?.text?.trim();
     const firstName = shipping.name ? `, ${esc(shipping.name.split(' ')[0])}` : '';
@@ -143,7 +143,7 @@ serve(async (req) => {
     const body = `
       <p style="font-size:14px;line-height:1.5">Hola${firstName}. ${copy.text.replaceAll('{n}', number)}</p>
       ${order.status === 'Enviado' && tracking ? `<p style="font-size:14px;line-height:1.5;background:#FFF0F3;padding:12px 16px;border-radius:10px"><strong>Guía de envío:</strong> ${esc(tracking)}</p>` : ''}
-      <p style="margin:24px 0 0"><a href="${esc(siteUrl)}/pedido/${order.id}" style="background:#F6423C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;font-size:14px;display:inline-block">Ver mi pedido</a></p>`;
+      <p style="margin:24px 0 0"><a href="${esc(SITE_URL)}/pedido/${order.id}" style="background:#F6423C;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;font-size:14px;display:inline-block">Ver mi pedido</a></p>`;
 
     const sent = await sendMail(store, to, copy.subject.replaceAll('{n}', number), emailLayout(biz, copy.title, body));
     return json({ sent, reason: sent ? undefined : 'Faltan los secrets de Gmail en Supabase' });
