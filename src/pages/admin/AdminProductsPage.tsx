@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { Product } from '../../types/database';
+import { searchWords } from '../../lib/search';
 
 const PAGE_SIZE = 50;
 type AdminProduct = Product & { price_proveedor: number | null };
@@ -173,9 +174,8 @@ export function AdminProductsPage() {
       .order('created_at', { ascending: false })
       .order('id', { ascending: true })
       .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
-    const term = search.replace(/[,()*%\\]/g, ' ').trim();
-    if (term) {
-      query = query.or(`name.ilike.%${term}%,sku.ilike.%${term}%,brand.ilike.%${term}%`);
+    for (const word of searchWords(search)) {
+      query = query.ilike('search_text', `%${word}%`);
     }
     const { data, count, error } = await query;
     if (error) {
@@ -208,6 +208,10 @@ export function AdminProductsPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    const price = Math.round(Number(newProduct.price_publico) * 100) / 100;
+    const stock = Number(newProduct.stock);
+    if (!(price > 0)) return alert('El precio público debe ser mayor a 0.');
+    if (!Number.isInteger(stock) || stock < 0) return alert('El stock debe ser un número entero, 0 o mayor.');
     setSaving(true);
 
     let finalImageUrl = newProduct.image_url;
@@ -239,8 +243,8 @@ export function AdminProductsPage() {
       name: newProduct.name,
       sku: newProduct.sku,
       brand: newProduct.brand,
-      price_publico: Number(newProduct.price_publico),
-      stock: Number(newProduct.stock),
+      price_publico: price,
+      stock,
       category_id: newProduct.category_id || null,
       image_url: finalImageUrl,
       source: 'manual'
@@ -335,11 +339,11 @@ export function AdminProductsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-text-secondary mb-1">Precio Público (MXN) *</label>
-                  <input required type="number" min="0" step="0.01" value={newProduct.price_publico} onChange={e => setNewProduct({...newProduct, price_publico: e.target.value})} className="w-full border-gray-300 rounded-lg text-sm" />
+                  <input required type="number" min="0.01" step="0.01" value={newProduct.price_publico} onChange={e => setNewProduct({...newProduct, price_publico: e.target.value})} className="w-full border-gray-300 rounded-lg text-sm" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-text-secondary mb-1">Stock Inicial *</label>
-                  <input required type="number" min="0" value={newProduct.stock} onChange={e => setNewProduct({...newProduct, stock: e.target.value})} className="w-full border-gray-300 rounded-lg text-sm" />
+                  <input required type="number" min="0" step="1" value={newProduct.stock} onChange={e => setNewProduct({...newProduct, stock: e.target.value})} className="w-full border-gray-300 rounded-lg text-sm" />
                 </div>
               </div>
               <div>

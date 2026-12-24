@@ -276,7 +276,6 @@ export function CheckoutPage() {
   const [totalAmount, setTotalAmount] = useState(0);
   const [shippingCost, setShippingCost] = useState(0);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [isInitializing, setIsInitializing] = useState(false);
 
   // Coming back from a Stripe redirect (3D Secure, etc.)
   useEffect(() => {
@@ -303,16 +302,23 @@ export function CheckoutPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, returnedPaymentIntent, redirectStatus]);
 
+  // One payment per cart: it is only prepared again when the products, quantities or prices change
+  const userId = user?.id;
+  const cartKey = items
+    .map(i => [i.product_id, i.quantity, i.price_publico, i.price_promo, i.price_proveedor].join(':'))
+    .join('|');
+
   useEffect(() => {
-    if (!user || items.length === 0 || returnedPaymentIntent) return;
+    if (!userId || !cartKey || returnedPaymentIntent) return;
     if (!stripePromise) {
       setFetchError('El pago con tarjeta aún no está configurado (falta VITE_STRIPE_PUBLIC_KEY).');
       return;
     }
 
+    let cancelled = false;
     const initPayment = async () => {
-      setIsInitializing(true);
       setFetchError(null);
+      setClientSecret(''); // The previous form would charge the previous cart
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error('No session');
@@ -331,6 +337,7 @@ export function CheckoutPage() {
         });
 
         const data = await response.json();
+        if (cancelled) return; // The cart changed again: a newer request is on its way
 
         if (!response.ok) {
           if (response.status === 409 && data.error === 'INSUFFICIENT_STOCK') {
@@ -344,18 +351,15 @@ export function CheckoutPage() {
         setTotalAmount(data.totalAmount);
         setShippingCost(data.shippingCost);
       } catch (err: any) {
-        setFetchError(err.message);
-      } finally {
-        setIsInitializing(false);
+        if (!cancelled) setFetchError(err.message);
       }
     };
 
-    // We use a debounce or direct call. Here we call it directly once shipping address form is valid.
-    // For simplicity in MVP, we just initialize it immediately since shipping doesn't affect the backend calculation yet.
-    // In a full implementation, you'd re-fetch if shipping address affects shipping cost.
-    initPayment();
+    // Waits a moment so several quick clicks on "+" prepare a single payment
+    const timer = setTimeout(() => void initPayment(), 400);
+    return () => { cancelled = true; clearTimeout(timer); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, items]); // Only re-fetch if items change.
+  }, [userId, cartKey]);
 
   if (loading) {
     return <div className="min-h-screen flex justify-center items-center"><div className="animate-spin h-10 w-10 border-t-4 border-belia-red rounded-full"></div></div>;
@@ -413,7 +417,7 @@ export function CheckoutPage() {
         )}
 
         {/* Shipping Address Form (Solo vista si ya cargó el form de stripe, o podemos pedirlo antes) */}
-        {!clientSecret && !fetchError && isInitializing && (
+        {!clientSecret && !fetchError && (
            <div className="flex justify-center items-center py-20">
              <div className="animate-spin h-10 w-10 border-t-4 border-belia-red rounded-full"></div>
              <span className="ml-4 text-text-secondary font-medium">Preparando pago seguro...</span>
@@ -458,7 +462,8 @@ export function CheckoutPage() {
               </div>
             </div>
 
-            <Elements options={{ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#E31B23' } } }} stripe={stripePromise}>
+            {/* key: Stripe cannot change the payment of a form that is already mounted */}
+            <Elements key={clientSecret} options={{ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#E31B23' } } }} stripe={stripePromise}>
               <CheckoutForm
                 clientSecret={clientSecret}
                 shippingAddress={shippingAddress}

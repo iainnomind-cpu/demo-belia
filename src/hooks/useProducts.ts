@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Product } from '../types/database';
+import { searchWords } from '../lib/search';
 
 const PAGE_SIZE = 24; // FR-025: Infinite scroll with batches of 24
 
@@ -82,9 +83,9 @@ export function useProducts(
     }
 
     // The search box is independent: a search looks in the whole catalog
-    const term = filters.searchQuery?.replace(/[,()*%\\{}"]/g, ' ').trim();
+    const words = searchWords(filters.searchQuery ?? '');
     const categoryIds = filters.categoryIds?.length ? filters.categoryIds : filters.categoryId ? [filters.categoryId] : [];
-    if (!term && categoryIds.length) {
+    if (!words.length && categoryIds.length) {
       // Main category OR any of the extra categories (e.g. Profesionales / Waxers)
       const list = categoryIds.join(',');
       query = extraCategories
@@ -100,9 +101,9 @@ export function useProducts(
     if (filters.maxPrice !== undefined) {
       query = query.lte('price_publico', filters.maxPrice);
     }
-    if (term) {
-      // Commas, parentheses and wildcards (stripped above) would break the PostgREST or() syntax
-      query = query.or(`name.ilike.%${term}%,brand.ilike.%${term}%,sku.ilike.%${term}%`);
+    // Every word must appear in the name, brand or SKU, in any order and without accents
+    for (const word of words) {
+      query = query.ilike('search_text', `%${word}%`);
     }
 
     return query;

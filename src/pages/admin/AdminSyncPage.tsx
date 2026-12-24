@@ -26,7 +26,7 @@ export function AdminSyncPage() {
     void fetchLogs();
   }, []);
 
-  const handleSync = async (confirmed: boolean = false) => {
+  const handleSync = async (confirmed: boolean = false, allowMassDeactivation: boolean = false) => {
     if (!session) return;
 
     setSyncing(true);
@@ -34,7 +34,7 @@ export function AdminSyncPage() {
 
     try {
       const { data, error } = await supabase.functions.invoke('sync-catalog', {
-        body: { confirmed },
+        body: { confirmed, allow_mass_deactivation: allowMassDeactivation },
       });
 
       if (error) {
@@ -42,6 +42,15 @@ export function AdminSyncPage() {
         const ctx = (error as { context?: Response }).context;
         const serverBody = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
         throw new Error(serverBody?.error ?? error.message);
+      }
+      // The sheet looks incomplete: nothing was changed yet
+      if (data?.needsConfirmation) {
+        if (confirm(`⚠️ La hoja parece incompleta.\n\nSe desactivarían ${data.toDeactivate} de ${data.activeProducts} productos porque ya no están en ella. Todavía no se ha cambiado nada.\n\n¿De verdad quieres desactivarlos?`)) {
+          await handleSync(true, true);
+        } else {
+          setResult({ error: `Sincronización cancelada: no se cambió nada. Revisa la hoja (faltan ${data.toDeactivate} de ${data.activeProducts} productos).` });
+        }
+        return;
       }
       setResult(data);
       if (confirmed) {
@@ -135,6 +144,12 @@ export function AdminSyncPage() {
                     <div className="text-xs font-bold text-text-secondary uppercase tracking-wider mt-1">Desactivados</div>
                   </div>
 
+                  {(result as any).massDeactivation && (
+                    <p className="col-span-3 bg-error/10 text-error text-sm font-medium p-4 rounded border border-error">
+                      La hoja parece incompleta: se desactivarían {(result as any).toDeactivate} productos que ya no están en ella. Revísala antes de sincronizar.
+                    </p>
+                  )}
+
                   {(result as any).visible !== undefined && (
                     <div className="col-span-3 bg-surface-bright p-4 rounded text-sm text-text-secondary space-y-1">
                       <p>
@@ -159,7 +174,7 @@ export function AdminSyncPage() {
                   )}
 
                   {[
-                    { key: 'invalidRows', label: 'Filas sin nombre o precio (ignoradas)' },
+                    { key: 'invalidRows', label: 'Filas sin nombre o sin un precio mayor a $0 (no se tocan: su producto queda como estaba)' },
                     { key: 'approxMatches', label: 'Nombres de categoría con errores de escritura (se unieron a la categoría existente)' },
                     { key: 'newCategories', label: (result as any).preview ? 'Categorías nuevas que se crearán' : 'Categorías nuevas creadas' },
                     { key: 'categoriesDeactivated', label: (result as any).preview ? 'Categorías que se ocultarán (no están en el Sheet)' : 'Categorías ocultadas (no están en el Sheet)' },

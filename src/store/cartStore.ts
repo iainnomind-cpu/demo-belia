@@ -84,8 +84,8 @@ export const useCartStore = create<CartState>()(persist((set) => ({
 
   clearCart: () => set({ items: [] }),
 
-  refreshPrices: (fresh) => set((state) => ({
-    items: state.items.flatMap((item) => {
+  refreshPrices: (fresh) => set((state) => {
+    const items = state.items.flatMap((item) => {
       const p = fresh.find((f) => f.product_id === item.product_id);
       if (!p || p.stock <= 0) return []; // No longer sold or sold out
       return [{
@@ -96,8 +96,15 @@ export const useCartStore = create<CartState>()(persist((set) => ({
         stock: p.stock,
         quantity: Math.min(item.quantity, p.stock),
       }];
-    }),
-  })),
+    });
+    // Nothing changed: keep the same array, so nothing that depends on the cart runs again
+    const same = items.length === state.items.length && items.every((item, i) => {
+      const old = state.items[i];
+      return item.price_publico === old.price_publico && item.price_promo === old.price_promo
+        && item.price_proveedor === old.price_proveedor && item.stock === old.stock && item.quantity === old.quantity;
+    });
+    return same ? state : { items };
+  }),
   setIsCartOpen: (isOpen) => set({ isCartOpen: isOpen }),
   setCheckoutSuccess: (status) => set({ checkoutSuccess: status })
 }), {

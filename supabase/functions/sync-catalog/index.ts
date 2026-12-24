@@ -95,6 +95,11 @@ const COMPARED_FIELDS = [
 
 const FIRST_SYNC = -1;
 
+// A sync that would hide more than this part of the catalog is probably a broken
+// sheet (rows deleted, wrong tab, moved columns): the admin must confirm it.
+const MASS_DEACTIVATION_RATIO = 0.2;
+const MASS_DEACTIVATION_MIN = 10;
+
 /**
  * What the sync does with a row's Stock cell. The store's stock goes down with
  * every online sale; the sheet only wins when its cell was edited since the
@@ -241,8 +246,9 @@ serve(async (req) => {
     return json({ error: 'Faltan los secrets GOOGLE_SHEETS_API_KEY / GOOGLE_SHEET_ID en Supabase.' }, 500);
   }
 
-  const body = await req.json().catch(() => ({})) as { confirmed?: boolean };
+  const body = await req.json().catch(() => ({})) as { confirmed?: boolean; allow_mass_deactivation?: boolean };
   const isConfirmed = body.confirmed === true;
+  const allowMassDeactivation = body.allow_mass_deactivation === true;
 
   // Only real syncs are logged; previews don't leave 'en_progreso' entries behind
   let logId: string | undefined;
@@ -277,7 +283,47 @@ serve(async (req) => {
     }
     const cell = (row: string[], key: ColumnKey) => (col[key] >= 0 ? row[col[key]] : undefined);
 
-    // ── 2. Categories: the sheet is the source of truth ─────
+    // ── 2. Load ALL existing products (paginated: PostgREST caps at 1000 rows)
+    const existingProducts: ExistingProduct[] = [];
+    const PAGE = 1000;
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase
+        .from('products')
+        .select('id, sku, name, description, brand, category_id, extra_category_ids, price_publico, price_promo, stock, sheet_stock, image_url, is_active, source')
+        .range(from, from + PAGE - 1);
+      if (error) {
+        if (error.message.includes('sheet_stock')) {
+          throw new Error('Falta ejecutar la migración 0012_sheet_stock.sql en Supabase (SQL Editor).');
+        }
+        if (error.message.includes('extra_category_ids')) {
+          throw new Error('Falta ejecutar la migración 0007_extra_categories.sql en Supabase (SQL Editor).');
+        }
+        throw new Error(`Products fetch failed: ${error.message}`);
+      }
+      existingProducts.push(...(data as ExistingProduct[]));
+      if (!data || data.length < PAGE) break;
+    }
+
+    // ── 3. Is the sheet complete? (before writing anything) ──
+    // A row without name or price is still "in the sheet": its product is left as it is.
+    const sheetSkus = new Set(rows.map((r) => cell(r, 'sku')?.trim()).filter((sku): sku is string => !!sku));
+    const isValidRow = (r: string[]) => !!cell(r, 'sku')?.trim() && !!cleanText(cell(r, 'name')) && (parseMoney(cell(r, 'price')) ?? 0) > 0;
+    if (!rows.some(isValidRow)) {
+      throw new Error(`La pestaña "${GOOGLE_SHEET_TAB}" no tiene ningún producto con código, título y precio. No se cambió nada: revisa la hoja.`);
+    }
+
+    // Products in DB (source=sheet) but not in sheet anymore → deactivate
+    const activeSheetProducts = existingProducts.filter((p) => p.source === 'sheet' && p.is_active);
+    const toDeactivate = activeSheetProducts.filter((p) => !sheetSkus.has(p.sku)).map((p) => p.id);
+    const massDeactivation = toDeactivate.length >= MASS_DEACTIVATION_MIN
+      && toDeactivate.length > activeSheetProducts.length * MASS_DEACTIVATION_RATIO;
+
+    if (isConfirmed && massDeactivation && !allowMassDeactivation) {
+      if (logId) await supabase.from('sync_logs').delete().eq('id', logId); // Nothing ran
+      return json({ needsConfirmation: true, toDeactivate: toDeactivate.length, activeProducts: activeSheetProducts.length });
+    }
+
+    // ── 4. Categories: the sheet is the source of truth ─────
     // Missing "Categoría / Subcategoría" pairs are created on confirm; in preview
     // they get placeholder ids so the diff still counts them as changes.
     const { data: categories, error: catError } = await supabase
@@ -393,7 +439,7 @@ serve(async (req) => {
       return ids;
     };
 
-    // ── 3. Parse rows, detect duplicate SKUs ─────────────────
+    // ── 5. Parse rows, detect duplicate SKUs ─────────────────
     const skuCounts: Record<string, number> = {};
     const parsedRows: SheetRow[] = [];
     const invalidRows: string[] = [];
@@ -407,11 +453,12 @@ serve(async (req) => {
 
       const name = cleanText(cell(row, 'name'));
       const pricePublico = parseMoney(cell(row, 'price'));
-      if (!name || pricePublico === null) {
+      if (!name || pricePublico === null || pricePublico <= 0) {
         invalidRows.push(sku);
         continue;
       }
 
+      const promo = parseMoney(cell(row, 'promo'));
       const images = [cell(row, 'img1'), cell(row, 'img2'), cell(row, 'img3')].map(normalizeImageUrl);
       const categoryId = await resolveCategory(cleanText(cell(row, 'category')), cleanText(cell(row, 'subcategory')));
 
@@ -423,7 +470,7 @@ serve(async (req) => {
         category_id: categoryId,
         extra_category_ids: await resolveExtraCategories(row, categoryId),
         price_publico: pricePublico,
-        price_promo: parseMoney(cell(row, 'promo')),
+        price_promo: promo !== null && promo > 0 ? promo : null, // The database rejects negative amounts
         stock: parseStock(cell(row, 'stock')),
         is_active: parseActive(cell(row, 'active')),
         image_url: images.find((u) => u !== null) ?? null,
@@ -434,31 +481,9 @@ serve(async (req) => {
       .filter(([, count]) => count > 1)
       .map(([sku]) => sku);
 
-    // ── 4. Load ALL existing products (paginated: PostgREST caps at 1000 rows)
-    const existingProducts: ExistingProduct[] = [];
-    const PAGE = 1000;
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await supabase
-        .from('products')
-        .select('id, sku, name, description, brand, category_id, extra_category_ids, price_publico, price_promo, stock, sheet_stock, image_url, is_active, source')
-        .range(from, from + PAGE - 1);
-      if (error) {
-        if (error.message.includes('sheet_stock')) {
-          throw new Error('Falta ejecutar la migración 0012_sheet_stock.sql en Supabase (SQL Editor).');
-        }
-        if (error.message.includes('extra_category_ids')) {
-          throw new Error('Falta ejecutar la migración 0007_extra_categories.sql en Supabase (SQL Editor).');
-        }
-        throw new Error(`Products fetch failed: ${error.message}`);
-      }
-      existingProducts.push(...(data as ExistingProduct[]));
-      if (!data || data.length < PAGE) break;
-    }
-
     const existingBySku = new Map(existingProducts.map((p) => [p.sku, p]));
-    const sheetSkus = new Set(parsedRows.map((r) => r.sku));
 
-    // ── 5. Build diff ─────────────────────────────────────────
+    // ── 6. Build diff ─────────────────────────────────────────
     const toInsert: SheetRow[] = [];
     const toUpdate: SheetRow[] = [];
     const manualSkipped: string[] = [];
@@ -485,11 +510,6 @@ serve(async (req) => {
       if (changed) toUpdate.push(row);
     }
 
-    // Products in DB (source=sheet) but not in sheet anymore → deactivate
-    const toDeactivate = existingProducts
-      .filter((p) => p.source === 'sheet' && p.is_active && !sheetSkus.has(p.sku))
-      .map((p) => p.id);
-
     // Final visibility of each sheet row (the storefront only shows active products with a photo)
     const willBeActive = (r: SheetRow) => r.is_active ?? existingBySku.get(r.sku)?.is_active ?? true;
     const visibleRows = parsedRows.filter((r) => willBeActive(r) && r.image_url && existingBySku.get(r.sku)?.source !== 'manual');
@@ -506,7 +526,8 @@ serve(async (req) => {
     };
     visibleRows.forEach((r) => { keepWithParent(r.category_id); r.extra_category_ids.forEach(keepWithParent); });
     existingProducts
-      .filter((p) => p.source === 'manual' && p.is_active && p.image_url)
+      // Manual products, and sheet products kept as they are because their row is incomplete
+      .filter((p) => (p.source === 'manual' || invalidRows.includes(p.sku)) && p.is_active && p.image_url)
       .forEach((p) => { keepWithParent(p.category_id); (p.extra_category_ids ?? []).forEach(keepWithParent); });
 
     const categoriesToDeactivate = (categories ?? []).filter((c) => c.is_active && !keepCategoryIds.has(c.id));
@@ -514,7 +535,7 @@ serve(async (req) => {
 
     const warnings = {
       skuConflicts,
-      invalidRows, // SKUs without name or price
+      invalidRows, // SKUs without name or with a missing/zero price (their product is not touched)
       newCategories: [...newCategories],
       approxMatches: [...approxMatches],
       invalidCategories: [...invalidCategories],
@@ -534,7 +555,7 @@ serve(async (req) => {
       extraColumn: col.extra >= 0 || col.category2 >= 0 || col.category3 >= 0,
     };
 
-    // ── 6. Preview mode: return diff without applying ─────────
+    // ── 7. Preview mode: return diff without applying ─────────
     if (!isConfirmed) {
       return json({
         preview: true,
@@ -542,12 +563,13 @@ serve(async (req) => {
         toInsert: toInsert.length,
         toUpdate: toUpdate.length,
         toDeactivate: toDeactivate.length,
+        massDeactivation,
         ...warnings,
         sample: toInsert.slice(0, 5),
       });
     }
 
-    // ── 7. Apply diff ─────────────────────────────────────────
+    // ── 8. Apply diff ─────────────────────────────────────────
     // Upsert by SKU only writes the sheet-managed columns, so price_proveedor
     // and featured_label edited in the admin are preserved. An empty Activo cell
     // leaves the column out, so the current value is kept. Stock: see stockAction().

@@ -6,7 +6,19 @@ import { fetchOrderItems, formatAddress, orderNumber, trackingText, type OrderIt
 
 const NOTIFY_STATUSES: Order['status'][] = ['Enviado', 'Entregado', 'Cancelado'];
 
-function OrderDetail({ order }: { order: Order }) {
+/** Units sold without stock (two customers paid for the last ones at the same time) */
+interface Shortage {
+  order_id: string;
+  product_id: string;
+  quantity: number;
+  missing_quantity: number;
+  product: { name: string; sku: string } | null;
+}
+
+// Once the order is shipped or cancelled there is nothing left to solve
+const SHORTAGE_STATUSES: Order['status'][] = ['Pendiente de pago', 'Procesando'];
+
+function OrderDetail({ order, shortages }: { order: Order; shortages: Shortage[] }) {
   const [items, setItems] = useState<OrderItemDetail[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const shipping = (order.shipping_address ?? {}) as OrderShipping;
@@ -20,6 +32,19 @@ function OrderDetail({ order }: { order: Order }) {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 bg-surface-bright">
+      {shortages.length > 0 && (
+        <div className="lg:col-span-3 bg-orange-50 border border-orange-300 text-orange-900 rounded-xl p-4 text-sm">
+          <p className="font-bold mb-1">No había stock suficiente para este pedido</p>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {shortages.map(s => (
+              <li key={s.product_id}>Faltan {s.missing_quantity} de {s.quantity}: {s.product?.name ?? 'Producto'} <span className="font-mono text-xs">({s.product?.sku})</span></li>
+            ))}
+          </ul>
+          <p className="mt-2">
+            {order.status === 'Procesando' ? 'El cliente ya pagó. Consigue las piezas' : 'El cliente aún no paga. Consigue las piezas antes de que pague'} o escríbele para acordar un cambio o un reembolso.
+          </p>
+        </div>
+      )}
       {/* Products */}
       <div className="lg:col-span-2 bg-white rounded-xl border border-divider p-5">
         <h4 className="text-xs font-bold uppercase tracking-wider text-text-secondary mb-3">Productos</h4>
@@ -93,6 +118,7 @@ function OrderDetail({ order }: { order: Order }) {
 
 export function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [shortages, setShortages] = useState<Shortage[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -106,6 +132,12 @@ export function AdminOrdersPage() {
     if (error) alert('Error cargando pedidos: ' + error.message);
     if (data) setOrders(data);
     setLoading(false);
+
+    const { data: missing, error: missingError } = await (supabase.from('order_items') as any)
+      .select('order_id, product_id, quantity, missing_quantity, product:products(name, sku)')
+      .gt('missing_quantity', 0);
+    if (missingError) console.error('Could not load the orders without stock:', missingError.message);
+    else setShortages(missing as Shortage[]);
   };
 
   useEffect(() => {
@@ -203,6 +235,7 @@ export function AdminOrdersPage() {
                 orders.map((order) => {
                   const shipping = (order.shipping_address ?? {}) as OrderShipping;
                   const isOpen = expanded === order.id;
+                  const orderShortages = SHORTAGE_STATUSES.includes(order.status) ? shortages.filter(s => s.order_id === order.id) : [];
                   return (
                     <Fragment key={order.id}>
                       <tr
@@ -225,6 +258,12 @@ export function AdminOrdersPage() {
                         </td>
                         <td className="px-4 py-4">
                           {getStatusBadge(order.status)}
+                          {orderShortages.length > 0 && (
+                            <span className="mt-1 w-max flex items-center gap-1 bg-orange-100 text-orange-900 text-xs font-bold px-2 py-0.5 rounded">
+                              <span className="material-symbols-outlined text-[14px]">warning</span>
+                              Falta stock
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-4 text-right" onClick={e => e.stopPropagation()}>
                           <select
@@ -245,7 +284,7 @@ export function AdminOrdersPage() {
                       {isOpen && (
                         <tr>
                           <td colSpan={7} className="p-0 border-t border-divider">
-                            <OrderDetail order={order} />
+                            <OrderDetail order={order} shortages={orderShortages} />
                           </td>
                         </tr>
                       )}

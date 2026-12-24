@@ -134,7 +134,7 @@ async function sendPaidEmails(supabaseAdmin: Admin, orderId: string, pi: Stripe.
     const { data: order } = await supabaseAdmin.from('orders').select('shipping_address').eq('id', orderId).single();
     const { data: items } = await supabaseAdmin
       .from('order_items')
-      .select('quantity, unit_price, product:products(name, sku)')
+      .select('*, product:products(name, sku)')
       .eq('order_id', orderId);
     const address = (order?.shipping_address ?? {}) as ShippingAddress;
     const isB2B = pi.metadata.is_b2b === 'true';
@@ -143,7 +143,8 @@ async function sendPaidEmails(supabaseAdmin: Admin, orderId: string, pi: Stripe.
     const store = biz.nombre_comercial || 'Belia';
     const number = orderId.split('-')[0].toUpperCase();
     const shippingCost = Number(pi.metadata.shipping_cents ?? 0) / 100;
-    const rows = ((items ?? []) as unknown as Array<{ quantity: number; unit_price: number; product: { name?: string; sku?: string } | null }>).map((i) => `<tr>
+    const lines = (items ?? []) as unknown as Array<{ quantity: number; unit_price: number; missing_quantity?: number; product: { name?: string; sku?: string } | null }>;
+    const rows = lines.map((i) => `<tr>
         <td style="padding:8px 0;border-bottom:1px solid #eee;font-size:14px">${esc(i.product?.name ?? 'Producto')}<br><span style="color:#999;font-size:12px">SKU ${esc(i.product?.sku ?? '')} · Cant. ${i.quantity}</span></td>
         <td style="padding:8px 0;border-bottom:1px solid #eee;font-size:14px;text-align:right;white-space:nowrap">${money(i.unit_price * i.quantity)}</td>
       </tr>`).join('');
@@ -154,6 +155,13 @@ async function sendPaidEmails(supabaseAdmin: Admin, orderId: string, pi: Stripe.
     const shippingBlock = `<p style="font-size:14px;line-height:1.5;margin:16px 0 0"><strong>Envío a:</strong><br>
       ${esc(address.name)}<br>${esc(address.street)}, ${esc(address.city)}, ${esc(address.state)}, C.P. ${esc(address.zip)}<br>Tel. ${esc(address.phone)}</p>`;
 
+    // Only for the store: another customer bought the last units at the same time
+    const missing = lines.filter((i) => (i.missing_quantity ?? 0) > 0);
+    const missingBlock = missing.length === 0 ? '' : `<div style="background:#FFF4E5;border:1px solid #F5B971;border-radius:10px;padding:14px 16px;margin:0 0 16px;font-size:14px;line-height:1.5">
+        <strong>⚠️ No hay stock suficiente para este pedido:</strong><br>
+        ${missing.map((i) => `Faltan ${i.missing_quantity} de ${i.quantity}: ${esc(i.product?.name ?? 'Producto')} (SKU ${esc(i.product?.sku ?? '')})`).join('<br>')}<br>
+        El cliente ya pagó. Consigue las piezas o escríbele para acordar un cambio o un reembolso.</div>`;
+
     const sends: Promise<boolean>[] = [];
     if (address.email) {
       sends.push(sendMail(store, address.email, `Confirmación de tu pedido #${number}`, emailLayout(biz, `¡Gracias por tu compra, ${esc(String(address.name).split(' ')[0])}!`, `
@@ -163,7 +171,8 @@ async function sendPaidEmails(supabaseAdmin: Admin, orderId: string, pi: Stripe.
     }
     const storeEmail = biz.email || GMAIL_USER;
     if (storeEmail) {
-      sends.push(sendMail(store, storeEmail, `🛍️ Nuevo pedido #${number} — ${money(pi.amount / 100)}`, emailLayout(biz, `Nuevo pedido #${number}`, `
+      sends.push(sendMail(store, storeEmail, `${missing.length ? '⚠️ Falta stock · ' : '🛍️ '}Nuevo pedido #${number} — ${money(pi.amount / 100)}`, emailLayout(biz, `Nuevo pedido #${number}`, `
+        ${missingBlock}
         <p style="font-size:14px;line-height:1.5">Cliente: <strong>${esc(address.name)}</strong> · ${esc(address.email)} · ${esc(address.phone)}<br>Tipo: ${isB2B ? 'Mayoreo (B2B)' : 'Público'}</p>
         ${summary}${shippingBlock}
         <p style="margin:24px 0 0"><a href="${esc(SITE_URL)}/admin/orders" style="background:#232323;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;font-size:14px;display:inline-block">Abrir en el administrador</a></p>`)));
@@ -210,11 +219,11 @@ async function cancelPending(supabaseAdmin: Admin, paymentIntentId: string) {
   const order = updated?.[0];
   if (!order) return;
 
-  const { data: items } = await supabaseAdmin.from('order_items').select('product_id, quantity').eq('order_id', order.id);
+  const { data: items } = await supabaseAdmin.from('order_items').select('*').eq('order_id', order.id);
   for (const item of items ?? []) {
     const { error } = await supabaseAdmin.rpc('increment_stock', {
       p_product_id: item.product_id,
-      p_quantity: item.quantity,
+      p_quantity: item.quantity - (item.missing_quantity ?? 0), // Only what was really reserved
     });
     if (error) console.error('increment_stock failed', item.product_id, error.message);
   }
@@ -329,12 +338,15 @@ async function processPayment(supabaseAdmin: Admin, stripe: Stripe, pi: Stripe.P
   }
 
   // ── Decrement stock (for a voucher, this reserves it until it is paid or expires) ──
+  // take_stock (migration 0015) also writes down the units that were not available
   for (const [productId, quantity] of cart) {
-    const { error } = await supabaseAdmin.rpc('decrement_stock', {
+    const { data: missing, error } = await supabaseAdmin.rpc('take_stock', {
+      p_order_id: order.id,
       p_product_id: productId,
       p_quantity: quantity,
     });
-    if (error) console.error('decrement_stock failed', productId, error.message);
+    if (error) console.error('take_stock failed', productId, error.message);
+    else if (missing > 0) console.warn('Order sold without enough stock', order.id, productId, 'missing', missing);
   }
 
   if (paid) {
