@@ -85,6 +85,9 @@ export function NewPasswordPage() {
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  // Asked only if Supabase demands it (Authentication → "require current password")
+  const [askCurrent, setAskCurrent] = useState(false);
+  const [current, setCurrent] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -111,8 +114,12 @@ export function NewPasswordPage() {
     if (password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.');
     if (password !== confirm) return setError('Las contraseñas no coinciden.');
     setSaving(true);
-    const { error: err } = await supabase.auth.updateUser({ password });
+    const { error: err } = await supabase.auth.updateUser({ password, ...(askCurrent ? { current_password: current } : {}) });
     setSaving(false);
+    if (err?.code === 'current_password_required') {
+      setAskCurrent(true);
+      return setError('Escribe también tu contraseña actual.');
+    }
     if (err) return setError(err.message);
     setDone(true);
   };
@@ -122,11 +129,17 @@ export function NewPasswordPage() {
       {done ? (
         <div className="space-y-4">
           <p className="text-sm text-text-primary bg-success-container rounded-xl p-4">Listo, tu contraseña se actualizó.</p>
-          <button onClick={() => navigate(user.role === 'admin' ? '/admin' : '/')} className={buttonClass}>Continuar</button>
+          <button onClick={() => navigate(user.role === 'admin' || user.adminNeedsPassword ? '/admin' : '/')} className={buttonClass}>Continuar</button>
         </div>
       ) : (
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           {error && <p className="text-sm text-error bg-error/10 rounded-xl p-3">{error}</p>}
+          {askCurrent && (
+            <div>
+              <label className="block text-sm font-medium text-text-secondary mb-1">Contraseña actual</label>
+              <IconInput icon="lock" type="password" required value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium text-text-secondary mb-1">Nueva contraseña</label>
             <IconInput icon="lock" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />

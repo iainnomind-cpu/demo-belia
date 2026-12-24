@@ -9,6 +9,18 @@ import nodemailer from 'npm:nodemailer@6.9.16';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
+// The admin panel only opens with email + password, never with Facebook or Google
+// (same rule as public.current_user_role, migration 0014). getUser() has already
+// verified the token, so its "amr" claim (how the session started) can be trusted.
+const signedInWithPassword = (jwt: string): boolean => {
+  try {
+    const payload = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return Array.isArray(payload.amr) && payload.amr.some((m: { method?: string } | null) => m?.method === 'password');
+  } catch {
+    return false;
+  }
+};
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -107,7 +119,7 @@ serve(async (req) => {
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
   const { data: { user }, error: authError } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''));
-  if (authError || !user || user.app_metadata?.role !== 'admin') {
+  if (authError || !user || user.app_metadata?.role !== 'admin' || !signedInWithPassword(authHeader.replace('Bearer ', ''))) {
     return json({ error: 'Forbidden: admin role required' }, 403);
   }
 

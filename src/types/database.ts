@@ -187,4 +187,6 @@ export interface AuthUser {
   id: string;
   email: string;
   role: UserRole;
+  /** Administrator signed in with Facebook/Google: browses as a customer until they use their password */
+  adminNeedsPassword: boolean;
 }

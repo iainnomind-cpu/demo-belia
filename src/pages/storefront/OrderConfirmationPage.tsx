@@ -58,6 +58,8 @@ export function OrderConfirmationPage() {
   const shipping = (order.shipping_address ?? {}) as OrderShipping;
   const subtotal = items.reduce((sum, i) => sum + i.unit_price * i.quantity, 0);
   const shippingCost = Math.max(0, Math.round((order.total_amount - subtotal) * 100) / 100);
+  const isPending = order.status === 'Pendiente de pago';
+  const isCancelled = order.status === 'Cancelado';
 
   return (
     <div className="bg-belia-cream min-h-screen py-10 md:py-16">
@@ -73,23 +75,25 @@ export function OrderConfirmationPage() {
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ delay: 0.15, type: 'spring', stiffness: 260, damping: 18 }}
-            className={`mx-auto w-20 h-20 rounded-full flex items-center justify-center mb-5 ${order.status === 'Pendiente de pago' ? 'bg-orange-100' : 'bg-success-green/10'}`}
+            className={`mx-auto w-20 h-20 rounded-full flex items-center justify-center mb-5 ${isPending ? 'bg-orange-100' : isCancelled ? 'bg-error/10' : 'bg-success-green/10'}`}
           >
-            <span className={`material-symbols-outlined text-5xl ${order.status === 'Pendiente de pago' ? 'text-orange-800' : 'text-success-green'}`}>
-              {order.status === 'Pendiente de pago' ? 'schedule' : 'check_circle'}
+            <span className={`material-symbols-outlined text-5xl ${isPending ? 'text-orange-800' : isCancelled ? 'text-error' : 'text-success-green'}`}>
+              {isPending ? 'schedule' : isCancelled ? 'cancel' : 'check_circle'}
             </span>
           </motion.div>
           <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-belia-charcoal mb-2">
-            {order.status === 'Pendiente de pago'
+            {isPending
               ? 'Paga tu ficha en OXXO'
+              : isCancelled ? 'Tu pedido fue cancelado'
               : `¡Gracias por tu compra${shipping.name ? `, ${shipping.name.split(' ')[0]}` : ''}!`}
           </h1>
           <p className="text-text-secondary mb-6">
-            {order.status === 'Pendiente de pago'
+            {isPending
               ? 'Apartamos tus productos. Prepararemos tu pedido cuando se confirme tu pago, a más tardar el siguiente día hábil. También te enviamos la ficha por correo.'
+              : isCancelled ? 'Si se realizó un cobro, te haremos el reembolso. Si tienes dudas, contáctanos con tu número de pedido.'
               : order.status === 'Procesando' ? 'Recibimos tu pago y ya estamos preparando tu pedido.' : STATUS_STYLES[order.status].label + '.'}
           </p>
-          {order.status === 'Pendiente de pago' && order.payment_voucher_url && (
+          {isPending && order.payment_voucher_url && (
             <a
               href={order.payment_voucher_url}
               target="_blank"
@@ -107,7 +111,7 @@ export function OrderConfirmationPage() {
             </div>
             <div className="hidden sm:block w-px h-10 bg-belia-pink/30" />
             <div>
-              <p className="text-[11px] uppercase tracking-wider font-bold text-text-meta">{order.status === 'Pendiente de pago' ? 'Total a pagar' : 'Total pagado'}</p>
+              <p className="text-[11px] uppercase tracking-wider font-bold text-text-meta">{isPending ? 'Total a pagar' : isCancelled ? 'Total del pedido' : 'Total pagado'}</p>
               <p className="text-xl font-extrabold text-belia-charcoal">{formatPrice(order.total_amount)}</p>
             </div>
           </div>

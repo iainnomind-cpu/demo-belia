@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import type { AuthUser, UserRole } from '../types/database';
 import type { Session } from '@supabase/supabase-js';
 import { useCartStore } from '../store/cartStore';
+import { signedInWithPassword } from '../lib/session';
 
 interface UseAuthReturn {
   user: AuthUser | null;
@@ -82,9 +83,12 @@ function buildAuthUser(session: Session): AuthUser {
   // app_metadata can only be changed server-side; user_metadata is editable by the user
   // and must never decide permissions.
   const role = (session.user.app_metadata?.role as UserRole) ?? 'cliente';
+  // Facebook and Google are for customers: the admin role needs email + password
+  const adminNeedsPassword = role === 'admin' && !signedInWithPassword(session.access_token);
   return {
     id: session.user.id,
     email: session.user.email ?? '',
-    role,
+    role: adminNeedsPassword ? 'cliente' : role,
+    adminNeedsPassword,
   };
 }

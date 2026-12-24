@@ -12,7 +12,7 @@ export function LoginPage() {
   const nextParam = searchParams.get('next');
   const requestedFrom = (location.state as { from?: string })?.from
     ?? (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null);
-  const [view, setView] = useState<LoginView>('options');
+  const [view, setView] = useState<LoginView>(requestedFrom?.startsWith('/admin') ? 'login' : 'options'); // The panel needs a password
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
