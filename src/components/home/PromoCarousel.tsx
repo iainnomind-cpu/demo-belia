@@ -1,29 +1,48 @@
 import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion, type Variants } from 'framer-motion';
 import type { CarouselSlide } from '../../hooks/useSiteContent';
 import { SmartLink } from './SmartLink';
 
-const AUTOPLAY_MS = 6000;
+const AUTOPLAY_MS = 5000;
+
+/** The new slide pushes the old one out. direction: 1 = forward, -1 = back, 0 = only fade (reduced motion) */
+const slideVariants: Variants = {
+  enter: (direction: number) => (direction ? { x: `${direction * 100}%` } : { opacity: 0 }),
+  center: { x: 0, opacity: 1 },
+  exit: (direction: number) => (direction ? { x: `${direction * -100}%` } : { opacity: 0 }),
+};
 
 /**
  * PromoCarousel — Promotional slides edited in /admin/content (home_carousel).
+ * Advances by itself, also with the mouse on top (the banner fills the screen, so pausing
+ * on hover looked broken); the pause button stops it.
  * Renders nothing when there are no slides with an image.
  */
 export function PromoCarousel({ slides }: { slides: CarouselSlide[] }) {
   const valid = slides.filter((s) => s.image_url);
-  const [index, setIndex] = useState(0);
+  const count = valid.length;
+  const [{ index, step }, setSlide] = useState({ index: 0, step: 1 });
   const [paused, setPaused] = useState(false);
+  const reducedMotion = useReducedMotion();
+  const direction = reducedMotion ? 0 : step;
 
+  // Depends on index: after changing by hand, the new slide also gets its full time
   useEffect(() => {
-    if (valid.length < 2 || paused) return;
-    const t = setInterval(() => setIndex((i) => (i + 1) % valid.length), AUTOPLAY_MS);
-    return () => clearInterval(t);
-  }, [valid.length, paused]);
+    if (count < 2 || paused) return;
+    const t = setTimeout(() => setSlide((s) => ({ index: (s.index + 1) % count, step: 1 })), AUTOPLAY_MS);
+    return () => clearTimeout(t);
+  }, [count, paused, index]);
 
-  if (valid.length === 0) return null;
+  // Load the next photo beforehand, so it does not slide in blank
+  const nextImage = count > 1 ? valid[(index + 1) % count].image_url : undefined;
+  useEffect(() => {
+    if (nextImage) new Image().src = nextImage;
+  }, [nextImage]);
 
-  const current = valid[Math.min(index, valid.length - 1)];
-  const go = (delta: number) => setIndex((i) => (i + delta + valid.length) % valid.length);
+  if (count === 0) return null;
+
+  const current = valid[Math.min(index, count - 1)];
+  const go = (delta: 1 | -1) => setSlide((s) => ({ index: (s.index + delta + count) % count, step: delta }));
   const hasText = !!(current.title || current.subtitle || current.cta_text);
 
   return (
@@ -31,16 +50,16 @@ export function PromoCarousel({ slides }: { slides: CarouselSlide[] }) {
       <div className="container-belia">
         <div
           className="relative overflow-hidden rounded-3xl border border-divider bg-belia-cream shadow-belia-md aspect-[4/3] sm:aspect-[21/9] lg:aspect-[3/1]"
-          onMouseEnter={() => setPaused(true)}
-          onMouseLeave={() => setPaused(false)}
         >
-          <AnimatePresence initial={false} mode="popLayout">
+          <AnimatePresence initial={false} custom={direction}>
             <motion.div
               key={index}
-              initial={{ opacity: 0, scale: 1.03 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.6, ease: [0.22, 0.61, 0.36, 1] }}
+              custom={direction}
+              variants={slideVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1] }}
               className="absolute inset-0"
             >
               <img
@@ -88,7 +107,7 @@ export function PromoCarousel({ slides }: { slides: CarouselSlide[] }) {
             </motion.div>
           </AnimatePresence>
 
-          {valid.length > 1 && (
+          {count > 1 && (
             <>
               <button
                 onClick={() => go(-1)}
@@ -104,11 +123,18 @@ export function PromoCarousel({ slides }: { slides: CarouselSlide[] }) {
               >
                 <span className="material-symbols-outlined">chevron_right</span>
               </button>
-              <div className="absolute bottom-4 right-5 z-10 flex gap-2">
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 rounded-full bg-black/35 backdrop-blur py-1 pl-1.5 pr-3">
+                <button
+                  onClick={() => setPaused(!paused)}
+                  aria-label={paused ? 'Reanudar el carrusel' : 'Pausar el carrusel'}
+                  className="w-6 h-6 rounded-full text-white flex items-center justify-center hover:bg-white/20"
+                >
+                  <span className="material-symbols-outlined text-[16px]">{paused ? 'play_arrow' : 'pause'}</span>
+                </button>
                 {valid.map((_, i) => (
                   <button
                     key={i}
-                    onClick={() => setIndex(i)}
+                    onClick={() => setSlide((s) => ({ index: i, step: i < s.index ? -1 : 1 }))}
                     aria-label={`Ir a la promoción ${i + 1}`}
                     className={`h-2 rounded-full transition-all duration-300 ${i === index ? 'w-6 bg-white' : 'w-2 bg-white/55 hover:bg-white/80'}`}
                   />
