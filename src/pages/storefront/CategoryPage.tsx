@@ -3,6 +3,8 @@ import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { motion, type Variants } from 'framer-motion';
 import { useProducts } from '../../hooks/useProducts';
 import { getValidPromo } from '../../lib/pricing';
+import { searchWords } from '../../lib/search';
+import { usePageTitle } from '../../hooks/usePageTitle';
 import { useCategories } from '../../hooks/useCategories';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabase';
@@ -134,21 +136,39 @@ export function CategoryPage() {
     ? displayProducts.filter(p => getValidPromo(p.price_publico, p.price_promo) !== null)
     : displayProducts;
 
-  // Brands of every product seen in this category/search, so the list does not
-  // shrink when a brand or price filter is applied. Updated during render
-  // (React's "adjust state when props change" pattern), reset when the category changes.
+  // Every brand of this category/search (migration 0016), not only those of the products
+  // loaded so far. If the list cannot be read, the loaded products are used.
+  const brandsReady = isCatalogWide || !!categoryId;
   const brandKey = `${categoryIdsKey}|${query ?? ''}|${promoOnly}`;
-  const [seenBrands, setSeenBrands] = useState<{ key: string; list: string[] }>({ key: brandKey, list: [] });
-  const knownBrands = seenBrands.key === brandKey ? seenBrands.list : [];
-  const newBrands = [...new Set(products.map(p => p.brand).filter((b): b is string => !!b && !knownBrands.includes(b)))];
-  if (seenBrands.key !== brandKey || newBrands.length > 0) {
-    setSeenBrands({ key: brandKey, list: [...knownBrands, ...newBrands] });
-  }
-  const uniqueBrands = [...knownBrands, ...newBrands].sort();
+  const [allBrands, setAllBrands] = useState<{ key: string; list: string[] }>({ key: '', list: [] });
+  useEffect(() => {
+    if (!brandsReady) return;
+    let current = true;
+    const words = searchWords(query ?? '');
+    const load = async () => {
+      const { data } = await supabase.rpc('catalog_brands', {
+        // A search looks in the whole catalog, like useProducts
+        p_category_ids: !words.length && categoryIdsKey ? categoryIdsKey.split(',') : null,
+        p_words: words,
+        p_promo: promoOnly,
+      } as never);
+      if (current && data) setAllBrands({ key: brandKey, list: (data as { brand: string }[]).map(b => b.brand) });
+    };
+    void load();
+    return () => { current = false; };
+  }, [brandsReady, brandKey, categoryIdsKey, query, promoOnly]);
+  // The chosen brand is always listed, so it can be unchecked in a category that does not have it
+  const uniqueBrands = [...new Set([
+    ...(allBrands.key === brandKey ? allBrands.list : []),
+    ...products.map(p => p.brand),
+    filters.brand,
+  ])].filter((b): b is string => !!b).sort((a, b) => a.localeCompare(b, 'es'));
 
   const categoryName = slug === 'todos'
     ? (query ? `Resultados para "${query}"` : promoOnly ? '🔥 Ofertas Especiales' : 'Todos los productos')
     : category?.name ?? (catsLoading ? '…' : 'Categoría');
+
+  usePageTitle(query ? `Buscar: ${query}` : promoOnly ? 'Ofertas' : slug === 'todos' ? 'Todos los productos' : category?.name);
 
   const hasActiveFilters = !!(filters.brand || filters.minPrice || filters.maxPrice);
 

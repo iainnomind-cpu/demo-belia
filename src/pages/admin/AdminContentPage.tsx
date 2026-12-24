@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { IMAGE_ACCEPT } from '../../lib/images';
+import { uploadImage } from '../../lib/uploadImage';
 import { BUSINESS_DEFAULTS, SHIPPING_DEFAULTS, type BusinessInfo, type CarouselSlide, type HeroContent, type ShippingSettings } from '../../hooks/useSiteContent';
 
 // One shape covers every block: hero fields, carousel slides or a simple { value } setting
@@ -36,17 +38,6 @@ const SETTING_LABELS: Record<string, { label: string; help: string }> = {
 
 const inputClass = 'w-full text-sm border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red';
 
-// Images go to the public "products" bucket in Supabase Storage
-async function uploadImage(file: File, folder: string): Promise<string> {
-  const ext = file.name.split('.').pop();
-  const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error } = await supabase.storage.from('products').upload(path, file);
-  if (error) {
-    throw new Error(`${error.message}. Revisa que exista un bucket público llamado "products" en Supabase Storage.`);
-  }
-  return supabase.storage.from('products').getPublicUrl(path).data.publicUrl;
-}
-
 function Field({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
   return (
     <div>
@@ -57,7 +48,7 @@ function Field({ label, help, children }: { label: string; help?: string; childr
   );
 }
 
-function ImageField({ value, onChange, folder }: { value: string; onChange: (url: string) => void; folder: string }) {
+function ImageField({ value, onChange, folder }: { value: string; onChange: (url: string) => void; folder: 'banners' | 'carousel' }) {
   const [uploading, setUploading] = useState(false);
 
   const handleFile = async (file: File) => {
@@ -65,7 +56,7 @@ function ImageField({ value, onChange, folder }: { value: string; onChange: (url
     try {
       onChange(await uploadImage(file, folder));
     } catch (err) {
-      alert('Error subiendo imagen: ' + (err instanceof Error ? err.message : String(err)));
+      alert(err instanceof Error ? err.message : String(err));
     } finally {
       setUploading(false);
     }
@@ -76,7 +67,7 @@ function ImageField({ value, onChange, folder }: { value: string; onChange: (url
       <div className="flex flex-col sm:flex-row gap-2">
         <input
           type="file"
-          accept="image/*"
+          accept={IMAGE_ACCEPT}
           disabled={uploading}
           onChange={e => { const f = e.target.files?.[0]; if (f) void handleFile(f); e.target.value = ''; }}
           className="flex-1 border border-gray-300 rounded-lg text-sm p-1.5 file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-belia-red/10 file:text-belia-red hover:file:bg-belia-red/20"

@@ -156,7 +156,8 @@ serve(async (req) => {
       }
 
       let effectivePrice = validPromo(dbProduct.price_publico, dbProduct.price_promo) ?? dbProduct.price_publico;
-      if (isProveedor && dbProduct.price_proveedor) {
+      // Suppliers pay their price, unless the promo is cheaper (same rule as getFinalPrice in the store)
+      if (isProveedor && dbProduct.price_proveedor > 0 && dbProduct.price_proveedor < effectivePrice) {
         effectivePrice = dbProduct.price_proveedor;
       }
 

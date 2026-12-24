@@ -57,6 +57,14 @@ export interface Database {
         Args: { category_id?: string };
         Returns: SupplierProduct[];
       };
+      catalog_brands: {
+        Args: { p_category_ids?: string[] | null; p_words?: string[] | null; p_promo?: boolean };
+        Returns: { brand: string }[];
+      };
+      request_supplier_account: {
+        Args: { p_company_name: string; p_contact_name: string; p_email: string; p_phone?: string; p_rfc?: string; p_category_interest?: string };
+        Returns: undefined;
+      };
     };
     Enums: {
       order_status: 'Pendiente de pago' | 'Procesando' | 'Enviado' | 'Entregado' | 'Cancelado';

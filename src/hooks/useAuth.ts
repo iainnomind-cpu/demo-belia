@@ -4,6 +4,7 @@ import type { AuthUser, UserRole } from '../types/database';
 import type { Session } from '@supabase/supabase-js';
 import { useCartStore } from '../store/cartStore';
 import { signedInWithPassword } from '../lib/session';
+import { authErrorMessage } from '../lib/authErrors';
 
 interface UseAuthReturn {
   user: AuthUser | null;
@@ -47,13 +48,13 @@ export function useAuth(): UseAuthReturn {
 
   const signIn = async (email: string, password: string): Promise<{ error: string | null }> => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { error: error.message };
+    if (error) return { error: authErrorMessage(error) };
     return { error: null };
   };
 
   const signUp = async (email: string, password: string): Promise<{ error: string | null }> => {
     const { error } = await supabase.auth.signUp({ email, password });
-    if (error) return { error: error.message };
+    if (error) return { error: authErrorMessage(error) };
     return { error: null };
   };
 
@@ -66,7 +67,7 @@ export function useAuth(): UseAuthReturn {
       // The URL must be allowed in Supabase → Authentication → URL Configuration → Redirect URLs
       options: { redirectTo: window.location.origin + returnTo },
     });
-    if (error) return { error: error.message };
+    if (error) return { error: authErrorMessage(error) };
     return { error: null };
   };
 

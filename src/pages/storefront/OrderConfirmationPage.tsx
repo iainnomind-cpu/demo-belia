@@ -4,6 +4,8 @@ import { motion } from 'framer-motion';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../hooks/useAuth';
 import { formatPrice } from '../../lib/pricing';
+import { ProductImage } from '../../components/catalog/ProductImage';
+import { usePageTitle } from '../../hooks/usePageTitle';
 import { fetchOrderItems, formatAddress, orderNumber, trackingText, STATUS_STYLES, type OrderItemDetail, type OrderShipping } from '../../lib/orders';
 import type { Order } from '../../types/database';
 
@@ -18,6 +20,7 @@ export function OrderConfirmationPage() {
   const [items, setItems] = useState<OrderItemDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  usePageTitle('Tu pedido');
 
   useEffect(() => {
     if (!id || !user) return;
@@ -125,9 +128,10 @@ export function OrderConfirmationPage() {
             <div className="space-y-4">
               {items.map(item => (
                 <div key={item.id} className="flex gap-3 items-center">
-                  <img
-                    src={item.product?.image_url || 'https://placehold.co/80x80/FFF0F3/F6423C?text=%20'}
+                  <ProductImage
+                    src={item.product?.image_url}
                     alt={item.product?.name ?? ''}
+                    width={384}
                     className="w-14 h-14 object-contain bg-belia-cream rounded-lg border border-divider p-1 mix-blend-multiply"
                   />
                   <div className="flex-1 min-w-0">

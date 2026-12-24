@@ -14,3 +14,7 @@ export const searchWords = (value: string): string[] =>
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, MAX_WORDS);
+
+/** "Shampoos y Acondicionadores" → "shampoos-y-acondicionadores" (addresses) */
+export const slugify = (value: string) =>
+  normalizeSearch(value).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');

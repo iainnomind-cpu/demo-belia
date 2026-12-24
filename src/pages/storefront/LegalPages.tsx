@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useBusinessInfo, useShippingSettings, whatsappUrl } from '../../hooks/useSiteContent';
+import { usePageTitle } from '../../hooks/usePageTitle';
 
 const formatPesos = (amount: number) => `$${amount.toLocaleString('es-MX')} MXN`;
 const LAST_UPDATE = 'octubre de 2026';
+const PRIVACY_UPDATE = 'diciembre de 2026';
 
-function LegalLayout({ title, children }: { title: string; children: ReactNode }) {
+function LegalLayout({ title, updated = LAST_UPDATE, children }: { title: string; updated?: string; children: ReactNode }) {
+  usePageTitle(title);
   return (
     <div className="bg-belia-cream min-h-screen py-10 md:py-16">
       <div className="container-belia max-w-3xl">
@@ -14,7 +17,7 @@ function LegalLayout({ title, children }: { title: string; children: ReactNode }
         </nav>
         <article className="bg-white rounded-3xl border border-divider p-6 md:p-10">
           <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-belia-charcoal mb-2">{title}</h1>
-          <p className="text-xs text-text-meta mb-8">Última actualización: {LAST_UPDATE}</p>
+          <p className="text-xs text-text-meta mb-8">Última actualización: {updated}</p>
           <div className="legal-content space-y-4 text-sm leading-relaxed text-text-secondary [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-belia-charcoal [&_h2]:pt-4 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_strong]:text-belia-charcoal">
             {children}
           </div>
@@ -110,7 +113,7 @@ export function TermsPage() {
 export function PrivacyPage() {
   const { info, owner } = useOwner();
   return (
-    <LegalLayout title="Aviso de privacidad">
+    <LegalLayout title="Aviso de privacidad" updated={PRIVACY_UPDATE}>
       <p>
         <strong>{owner}</strong>{info.domicilio && <>, con domicilio en {info.domicilio},</>} (en adelante, “{info.nombre_comercial}”) es responsable
         del tratamiento de tus datos personales, conforme a la legislación mexicana en materia de protección de datos personales en posesión de los particulares.
@@ -122,6 +125,10 @@ export function PrivacyPage() {
         <li>Envío: domicilio de entrega.</li>
         <li>Para cuentas de profesionales (B2B): nombre de la empresa o salón, RFC y giro.</li>
         <li>Historial de compras dentro del sitio.</li>
+        <li>
+          Si entras con Facebook o Google: tu nombre, correo electrónico y foto de perfil, que esa red nos comparte con tu autorización.
+          Los usamos solo para crear tu cuenta y permitirte iniciar sesión. No recibimos tu contraseña ni publicamos en tu nombre.
+        </li>
       </ul>
       <p>
         <strong>No almacenamos datos de tarjetas.</strong> Los pagos los procesa Stripe, que cuenta con sus propias medidas de seguridad certificadas.
@@ -152,6 +159,17 @@ export function PrivacyPage() {
         Puedes acceder, rectificar, cancelar u oponerte al tratamiento de tus datos (derechos ARCO), así como revocar tu consentimiento,
         enviando tu solicitud <ContactLine />. Incluye tu nombre, el correo de tu cuenta y la descripción de lo que solicitas.
         Te responderemos en un plazo máximo de 20 días hábiles.
+      </p>
+
+      <h2 id="eliminar-datos">Cómo eliminar tu cuenta y tus datos</h2>
+      <ol className="list-decimal pl-5 space-y-1">
+        <li>Escríbenos <ContactLine /> con el asunto “Eliminar mi cuenta”, desde el mismo correo de tu cuenta.</li>
+        <li>Confirmaremos que la cuenta es tuya y la eliminaremos junto con tus datos personales, en un plazo máximo de 20 días hábiles.</li>
+        <li>Te avisaremos cuando esté hecho. Solo conservaremos los datos de tus compras que la ley nos obligue a guardar.</li>
+      </ol>
+      <p>
+        Si entraste con Facebook, también puedes quitar el permiso desde tu cuenta: Configuración y privacidad → Configuración → Aplicaciones y sitios web → Belia → Eliminar.
+        En Google: Cuenta de Google → Seguridad → conexiones con aplicaciones y servicios de terceros. Eso corta el acceso, pero no borra tu cuenta en Belia; para borrarla sigue los pasos anteriores.
       </p>
 
       <h2>Cookies y almacenamiento local</h2>

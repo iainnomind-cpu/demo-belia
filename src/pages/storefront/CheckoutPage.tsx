@@ -5,6 +5,9 @@ import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-
 import { useAuth } from '../../hooks/useAuth';
 import { useCartStore } from '../../store/cartStore';
 import { supabase } from '../../lib/supabase';
+import { cartItemPrice } from '../../lib/pricing';
+import { ProductImage } from '../../components/catalog/ProductImage';
+import { usePageTitle } from '../../hooks/usePageTitle';
 
 // Inicializar Stripe con la llave pública
 const STRIPE_PUBLIC_KEY = import.meta.env.VITE_STRIPE_PUBLIC_KEY as string | undefined;
@@ -181,10 +184,10 @@ function CheckoutForm({
 
           <div className="space-y-4 mb-6 max-h-[40vh] overflow-y-auto pr-2">
             {items.map(item => {
-              const currentPrice = item.price_proveedor || item.price_promo || item.price_publico;
+              const currentPrice = cartItemPrice(item);
               return (
                 <div key={item.product_id} className="flex gap-4 items-start">
-                  <img src={item.image_url || ''} alt={item.name} className="w-16 h-16 object-contain bg-surface-dim rounded border border-divider" />
+                  <ProductImage src={item.image_url} alt={item.name} width={384} className="w-16 h-16 object-contain bg-surface-dim rounded border border-divider" />
                   <div className="flex-1">
                     <p className="text-sm font-medium text-text-primary line-clamp-2">{item.name}</p>
                     <div className="flex justify-between mt-1">
@@ -254,6 +257,7 @@ function CheckoutForm({
 }
 
 export function CheckoutPage() {
+  usePageTitle('Pagar');
   const { user, loading } = useAuth();
   const { items, clearCart, setCheckoutSuccess } = useCartStore();
   const navigate = useNavigate();

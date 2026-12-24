@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCartStore } from '../../store/cartStore';
 import type { Product } from '../../types/database';
-import { getValidPromo } from '../../lib/pricing';
+import { getFinalPrice } from '../../lib/pricing';
+import { ProductImage } from './ProductImage';
 
 interface ProductCardProps {
   product: Product;
@@ -27,17 +28,8 @@ export function ProductCard({ product, supplierPrice }: ProductCardProps) {
   const isOutOfStock = product.stock <= 0;
 
   // Pricing logic
-  let displayPrice = product.price_publico;
-  let originalPrice: number | null = null;
-  const promo = getValidPromo(product.price_publico, product.price_promo);
-
-  if (supplierPrice) {
-    displayPrice = supplierPrice;
-  } else if (promo) {
-    displayPrice = promo;
-    originalPrice = product.price_publico;
-  }
-  const hasDiscount = !!originalPrice;
+  const { price: displayPrice, isSupplierPrice } = getFinalPrice(product.price_publico, product.price_promo, supplierPrice);
+  const originalPrice = !isSupplierPrice && displayPrice < product.price_publico ? product.price_publico : null;
 
   const discountPct =
     originalPrice && originalPrice > 0
@@ -65,9 +57,10 @@ export function ProductCard({ product, supplierPrice }: ProductCardProps) {
         className="block relative bg-belia-cream overflow-hidden"
         style={{ aspectRatio: '1 / 1' }}
       >
-        <img
-          src={product.image_url || `https://placehold.co/400x400/FFF0F3/F6423C?text=${encodeURIComponent(product.name.slice(0, 10))}`}
+        <ProductImage
+          src={product.image_url}
           alt={product.name}
+          width={384}
           className="w-full h-full object-contain p-4 transition-transform duration-600 group-hover:scale-[1.06] mix-blend-multiply"
           style={{ transitionTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)' }}
           loading="lazy"
@@ -97,7 +90,7 @@ export function ProductCard({ product, supplierPrice }: ProductCardProps) {
             -{discountPct}%
           </span>
         )}
-        {supplierPrice && !hasDiscount && (
+        {isSupplierPrice && (
           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-tertiary text-white">
             Precio especial
           </span>

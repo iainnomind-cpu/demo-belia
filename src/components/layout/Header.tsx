@@ -11,7 +11,7 @@ import { AuthModal } from '../auth/AuthModal';
  * Header — Belia premium header con mega-menú tipo Sephora.
  * - Desktop: barra de navegación con mega-menú desplegable al hover (sin click)
  * - Mobile: hamburguesa con panel overlay glassmorphism
- * - Logo: imagen real /logo.jpeg centrada
+ * - Logo: imagen real /logo.png centrada
  * - Buscador: siempre visible en desktop
  * - Regla: máximo 3 clics hasta producto (home → cat → producto = 2 desde aquí)
  */

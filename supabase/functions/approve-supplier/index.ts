@@ -2,6 +2,7 @@
 // Belia — B2B Supplier Approval & User Creation
 // This function creates the Supabase Auth user, updates the supplier status to 'aprobado',
 // and sends a welcome email via Gmail SMTP.
+// With { action: 'revoke' } it does the opposite: the account goes back to customer.
 
 import { serve } from 'https://deno.land/std@0.208.0/http/server.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.110.2';
@@ -81,6 +82,20 @@ async function sendMail(fromName: string, to: string, subject: string, html: str
   return true;
 }
 
+type Admin = ReturnType<typeof createClient>;
+type Account = { id: string; app_metadata?: { role?: string } };
+
+async function findAccount(supabaseAdmin: Admin, email: string): Promise<Account | null> {
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw new Error(`No se pudieron consultar las cuentas: ${error.message}`);
+    const found = data.users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
+    if (found) return found;
+    if (data.users.length < 1000) break;
+  }
+  return null;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -112,9 +127,12 @@ async function handleRequest(req: Request): Promise<Response> {
   }
 
   try {
-    const { supplierId } = await req.json();
+    const { supplierId, action = 'approve' } = await req.json();
     if (!supplierId) {
       return new Response('Missing supplierId', { status: 400 });
+    }
+    if (action !== 'approve' && action !== 'revoke') {
+      return new Response('Unknown action', { status: 400 });
     }
 
     // 2. Fetch supplier details
@@ -125,11 +143,32 @@ async function handleRequest(req: Request): Promise<Response> {
       .single();
 
     if (supplierErr || !supplier) {
-      throw new Error('Supplier not found');
+      throw new Error('No se encontró la solicitud.');
+    }
+
+    // ── Take the supplier access away ──────────────────────
+    if (action === 'revoke') {
+      if (supplier.status !== 'aprobado') {
+        throw new Error('Este proveedor no está aprobado. Actualiza la lista.');
+      }
+      const account = await findAccount(supabaseAdmin, String(supplier.email));
+      // Only suppliers go back to customer: never touch an administrator
+      if (account?.app_metadata?.role === 'proveedor') {
+        const { error: roleErr } = await supabaseAdmin.auth.admin.updateUserById(account.id, {
+          app_metadata: { role: 'cliente' },
+        });
+        if (roleErr) throw new Error(`No se pudo cambiar la cuenta: ${roleErr.message}`);
+      }
+      const { error: revokeErr } = await supabaseAdmin
+        .from('suppliers')
+        .update({ status: 'rechazado' })
+        .eq('id', supplierId);
+      if (revokeErr) throw new Error(`La cuenta ya no tiene precios de proveedor, pero no se actualizó la solicitud: ${revokeErr.message}`);
+      return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json' } });
     }
 
     if (supplier.status !== 'pendiente') {
-      throw new Error('Supplier is not pending approval');
+      throw new Error('Esta solicitud ya no está pendiente. Actualiza la lista.');
     }
 
     // 3. Create the account — or, if the professional already has a customer
@@ -150,12 +189,7 @@ async function handleRequest(req: Request): Promise<Response> {
     });
 
     if (createAuthErr) {
-      let existing: { id: string; app_metadata?: { role?: string } } | null = null;
-      for (let page = 1; page <= 20 && !existing; page++) {
-        const { data } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
-        existing = data.users.find((u) => u.email?.toLowerCase() === String(supplier.email).toLowerCase()) ?? null;
-        if (data.users.length < 1000) break;
-      }
+      const existing = await findAccount(supabaseAdmin, String(supplier.email));
       if (!existing) {
         throw new Error(`Failed to create auth user: ${createAuthErr.message}`);
       }

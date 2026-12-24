@@ -5,7 +5,9 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../hooks/useAuth';
 import { useCartStore } from '../../store/cartStore';
 import type { Product, SupplierProduct } from '../../types/database';
-import { getValidPromo } from '../../lib/pricing';
+import { getFinalPrice } from '../../lib/pricing';
+import { usePageTitle } from '../../hooks/usePageTitle';
+import { ProductImage } from '../../components/catalog/ProductImage';
 import { useBusinessInfo, whatsappUrl } from '../../hooks/useSiteContent';
 
 const formatPrice = (price: number) =>
@@ -65,12 +67,14 @@ export function ProductDetailPage() {
   const [added, setAdded] = useState(false);
   const [descOpen, setDescOpen] = useState(true);
   const [imgZoomed, setImgZoomed] = useState(false);
+  usePageTitle(product?.name);
 
   useEffect(() => {
     async function fetchProduct() {
       if (!id) return;
       setLoading(true);
       setError(null);
+      setSupplierPrice(null); // Never keep the previous product's price
 
       const { data, error: fetchErr } = await supabase
         .from('products')
@@ -117,15 +121,8 @@ export function ProductDetailPage() {
 
   // Pricing
   const isOutOfStock = product.stock <= 0;
-  let displayPrice = product.price_publico;
-  let originalPrice: number | null = null;
-
-  if (supplierPrice) {
-    displayPrice = supplierPrice;
-  } else if (getValidPromo(product.price_publico, product.price_promo)) {
-    displayPrice = getValidPromo(product.price_publico, product.price_promo)!;
-    originalPrice = product.price_publico;
-  }
+  const { price: displayPrice, isSupplierPrice } = getFinalPrice(product.price_publico, product.price_promo, supplierPrice);
+  const originalPrice = !isSupplierPrice && displayPrice < product.price_publico ? product.price_publico : null;
 
   const discountPct =
     originalPrice && originalPrice > 0
@@ -180,7 +177,7 @@ export function ProductDetailPage() {
                     -{discountPct}%
                   </span>
                 )}
-                {supplierPrice && (
+                {isSupplierPrice && (
                   <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-tertiary text-white">
                     Precio especial
                   </span>
@@ -196,9 +193,10 @@ export function ProductDetailPage() {
                 </div>
               )}
 
-              <img
-                src={product.image_url ?? `https://placehold.co/600x600/FFF0F3/F6423C?text=${encodeURIComponent(product.name.slice(0, 15))}`}
+              <ProductImage
+                src={product.image_url}
                 alt={product.name}
+                width={828}
                 className={`w-full h-full object-contain p-8 mix-blend-multiply transition-transform duration-600 ${imgZoomed ? 'scale-110' : 'scale-100'}`}
               />
 
@@ -210,20 +208,7 @@ export function ProductDetailPage() {
               </div>
             </div>
 
-            {/* SKU + source badge */}
-            <div className="flex items-center justify-between mt-3 px-1">
-              <span className="text-[11px] text-text-meta font-medium">SKU: {product.sku}</span>
-              <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                product.source === 'manual'
-                  ? 'border-tertiary/30 bg-tertiary/10 text-tertiary'
-                  : 'border-belia-coral/30 bg-belia-blush text-belia-red'
-              }`}>
-                <span className="material-symbols-outlined text-[11px]">
-                  {product.source === 'manual' ? 'edit_note' : 'sync'}
-                </span>
-                {product.source === 'manual' ? 'Ingreso manual' : 'Catálogo Belia'}
-              </span>
-            </div>
+            <p className="mt-3 px-1 text-[11px] text-text-meta font-medium">SKU: {product.sku}</p>
           </motion.div>
 
           {/* ─── RIGHT: Product Info ──────────────────── */}

@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { Supplier } from '../../types/database';
 
+type SupplierAction = 'approve' | 'reject' | 'revoke';
+
+const NEW_STATUS: Record<SupplierAction, Supplier['status']> = { approve: 'aprobado', reject: 'rechazado', revoke: 'rechazado' };
+
 export function AdminSuppliersPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
@@ -9,11 +13,12 @@ export function AdminSuppliersPage() {
 
   const fetchSuppliers = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('suppliers')
       .select('*')
       .order('created_at', { ascending: false });
 
+    if (error) alert('Error cargando solicitudes: ' + error.message);
     if (data) setSuppliers(data);
     setLoading(false);
   };
@@ -22,18 +27,20 @@ export function AdminSuppliersPage() {
     void fetchSuppliers();
   }, []);
 
-  const handleAction = async (id: string, action: 'approve' | 'reject') => {
+  const handleAction = async (id: string, action: SupplierAction) => {
     const supplier = suppliers.find(s => s.id === id);
-    const question = action === 'approve'
-      ? `¿Aprobar a ${supplier?.company_name}? Se creará su cuenta de proveedor y se le enviará un correo con su contraseña.`
-      : `¿Rechazar la solicitud de ${supplier?.company_name}?`;
-    if (!confirm(question)) return;
+    const questions: Record<SupplierAction, string> = {
+      approve: `¿Aprobar a ${supplier?.company_name}? Verá los precios de proveedor y se le avisará por correo (si no tiene cuenta, se crea una y se le envía su contraseña).`,
+      reject: `¿Rechazar la solicitud de ${supplier?.company_name}? Podrá enviar otra más adelante.`,
+      revoke: `¿Quitar el acceso de proveedor a ${supplier?.company_name}?\n\nConserva su cuenta y sus pedidos, pero comprará a precio público. No se le avisa por correo. Si tiene la tienda abierta, puede seguir viendo los precios de proveedor hasta una hora, pero ya se le cobrará el precio público.`,
+    };
+    if (!confirm(questions[action])) return;
 
     setProcessing(id);
     try {
-      if (action === 'approve') {
-        // Creates the auth user (role proveedor) and sends the welcome email
-        const { data, error } = await supabase.functions.invoke('approve-supplier', { body: { supplierId: id } });
+      if (action !== 'reject') {
+        // approve: creates the auth user (role proveedor) and sends the welcome email. revoke: back to customer
+        const { data, error } = await supabase.functions.invoke('approve-supplier', { body: { supplierId: id, action } });
         if (error) {
           const ctx = (error as { context?: Response }).context;
           const body = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
@@ -45,11 +52,16 @@ export function AdminSuppliersPage() {
             : 'Proveedor aprobado (ya tenía cuenta y conserva su contraseña), pero no se pudo enviar el correo de bienvenida.');
         }
       } else {
-        const { error } = await (supabase.from('suppliers') as any).update({ status: 'rechazado' }).eq('id', id);
-        if (error) throw error;
+        // Only if it is still pending: another administrator may have approved it meanwhile
+        const { data, error } = await (supabase.from('suppliers') as any)
+          .update({ status: 'rechazado' }).eq('id', id).eq('status', 'pendiente').select('id');
+        if (error) throw new Error(error.message);
+        if (!data?.length) {
+          await fetchSuppliers();
+          throw new Error('Esta solicitud ya no estaba pendiente. La lista se actualizó.');
+        }
       }
-      const newStatus = action === 'approve' ? 'aprobado' : 'rechazado';
-      setSuppliers(prev => prev.map(s => s.id === id ? { ...s, status: newStatus } : s));
+      setSuppliers(prev => prev.map(s => s.id === id ? { ...s, status: NEW_STATUS[action] } : s));
     } catch (err) {
       alert('Error: ' + (err instanceof Error ? err.message : String(err)));
     } finally {
@@ -117,6 +129,15 @@ export function AdminSuppliersPage() {
                       {getStatusBadge(supplier.status)}
                     </td>
                     <td className="px-6 py-4 text-right">
+                      {supplier.status === 'aprobado' && (
+                        <button
+                          onClick={() => handleAction(supplier.id, 'revoke')}
+                          disabled={processing === supplier.id}
+                          className="text-xs font-semibold text-error hover:underline disabled:opacity-50 whitespace-nowrap"
+                        >
+                          {processing === supplier.id ? 'Quitando…' : 'Quitar acceso'}
+                        </button>
+                      )}
                       {supplier.status === 'pendiente' && (
                         <div className="flex items-center justify-end gap-2">
                           <button

@@ -1,14 +1,15 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useCartStore } from '../../store/cartStore';
+import { cartItemPrice } from '../../lib/pricing';
+import { ProductImage } from '../catalog/ProductImage';
 
 export function CartSidebar() {
   const { isCartOpen, setIsCartOpen, items, updateQuantity, removeFromCart } = useCartStore();
   const navigate = useNavigate();
 
   const total = items.reduce((sum, item) => {
-    const price = item.price_proveedor || item.price_promo || item.price_publico;
-    return sum + (price * item.quantity);
+    return sum + (cartItemPrice(item) * item.quantity);
   }, 0);
 
   const handleCheckout = () => {
@@ -55,13 +56,14 @@ export function CartSidebar() {
                 </div>
               ) : (
                 items.map(item => {
-                  const currentPrice = item.price_proveedor || item.price_promo || item.price_publico;
+                  const currentPrice = cartItemPrice(item);
                   return (
                     <div key={item.product_id} className="flex gap-4 border-b border-divider pb-4">
                       <div className="w-20 h-20 bg-surface-dim rounded flex-shrink-0 p-2">
-                        <img 
-                          src={item.image_url || 'https://placehold.co/200x200?text=IMG'} 
-                          alt={item.name} 
+                        <ProductImage
+                          src={item.image_url}
+                          alt={item.name}
+                          width={384}
                           className="w-full h-full object-contain mix-blend-multiply"
                         />
                       </div>

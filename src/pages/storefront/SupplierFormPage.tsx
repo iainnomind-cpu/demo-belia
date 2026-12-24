@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { usePageTitle } from '../../hooks/usePageTitle';
 
 // Same limits as the suppliers_field_lengths constraint (migration 0013)
 const MAX = { company_name: 150, contact_name: 120, email: 254, phone: 30, rfc: 20, category_interest: 1000 };
 
 export function SupplierFormPage() {
+  usePageTitle('Cuenta para profesionales');
   const [formData, setFormData] = useState({
     company_name: '',
     contact_name: '',
@@ -32,22 +34,19 @@ export function SupplierFormPage() {
     }
 
     try {
-      const { error: insertError } = await supabase
-        .from('suppliers')
-        .insert({
-          company_name: formData.company_name.trim(),
-          contact_name: formData.contact_name.trim(),
-          email: formData.email.trim().toLowerCase(),
-          phone: formData.phone.trim(),
-          rfc: formData.rfc.trim().toUpperCase(),
-          category_interest: formData.category_interest.trim(),
-          status: 'pendiente'
-        } as never);
+      // Creates the request, or reopens one that was rejected (migration 0016). It answers the
+      // same if one already exists, so the form does not reveal who has already applied.
+      const { error: requestError } = await supabase.rpc('request_supplier_account', {
+        p_company_name: formData.company_name,
+        p_contact_name: formData.contact_name,
+        p_email: formData.email,
+        p_phone: formData.phone,
+        p_rfc: formData.rfc,
+        p_category_interest: formData.category_interest,
+      } as never);
 
-      // 23505 = a request with this email already exists. Same answer as a new request,
-      // so the form does not reveal who has already applied.
-      if (insertError && insertError.code !== '23505') {
-        console.error('Supplier request failed:', insertError);
+      if (requestError) {
+        console.error('Supplier request failed:', requestError);
         throw new Error('No pudimos enviar tu solicitud. Revisa los datos e intenta de nuevo.');
       }
 

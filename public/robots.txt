@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /admin
+Disallow: /checkout
+Disallow: /pedido/
+Disallow: /mis-pedidos
+Disallow: /login
+Disallow: /recuperar-contrasena
+Disallow: /nueva-contrasena
+
+Sitemap: https://demo-belia.vercel.app/sitemap.xml

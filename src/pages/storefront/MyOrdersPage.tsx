@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../hooks/useAuth';
+import { usePageTitle } from '../../hooks/usePageTitle';
 import { formatPrice } from '../../lib/pricing';
 import { orderNumber, trackingText, STATUS_STYLES } from '../../lib/orders';
 import type { Order } from '../../types/database';
 
 /** MyOrdersPage — The logged-in customer's order history (/mis-pedidos). */
 export function MyOrdersPage() {
+  usePageTitle('Mis pedidos');
   const { user, loading: authLoading } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);

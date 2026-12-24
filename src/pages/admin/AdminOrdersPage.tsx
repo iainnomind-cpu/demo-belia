@@ -2,8 +2,11 @@ import { Fragment, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { Order } from '../../types/database';
 import { formatPrice } from '../../lib/pricing';
+import { ProductImage } from '../../components/catalog/ProductImage';
 import { fetchOrderItems, formatAddress, orderNumber, trackingText, type OrderItemDetail, type OrderShipping } from '../../lib/orders';
 
+const PAGE_SIZE = 50;
+const ALL_STATUSES: Order['status'][] = ['Pendiente de pago', 'Procesando', 'Enviado', 'Entregado', 'Cancelado'];
 const NOTIFY_STATUSES: Order['status'][] = ['Enviado', 'Entregado', 'Cancelado'];
 
 /** Units sold without stock (two customers paid for the last ones at the same time) */
@@ -18,7 +21,8 @@ interface Shortage {
 // Once the order is shipped or cancelled there is nothing left to solve
 const SHORTAGE_STATUSES: Order['status'][] = ['Pendiente de pago', 'Procesando'];
 
-function OrderDetail({ order, shortages }: { order: Order; shortages: Shortage[] }) {
+function OrderDetail({ order, shortages, onResend }: { order: Order; shortages: Shortage[]; onResend: () => Promise<void> }) {
+  const [sending, setSending] = useState(false);
   const [items, setItems] = useState<OrderItemDetail[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const shipping = (order.shipping_address ?? {}) as OrderShipping;
@@ -67,7 +71,7 @@ function OrderDetail({ order, shortages }: { order: Order; shortages: Shortage[]
                   <tr key={item.id}>
                     <td className="py-2">
                       <div className="flex items-center gap-3">
-                        <img src={item.product?.image_url || 'https://placehold.co/80x80?text=%20'} alt="" className="w-10 h-10 rounded object-contain border border-divider bg-surface-dim" />
+                        <ProductImage src={item.product?.image_url} alt="" width={384} className="w-10 h-10 rounded object-contain border border-divider bg-surface-dim" />
                         <div>
                           <p className="font-medium text-text-primary line-clamp-1">{item.product?.name ?? 'Producto eliminado'}</p>
                           <p className="text-xs font-mono text-text-meta">{item.product?.sku}</p>
@@ -98,6 +102,16 @@ function OrderDetail({ order, shortages }: { order: Order; shortages: Shortage[]
           {shipping.email && <p className="text-text-secondary"><a href={`mailto:${shipping.email}`} className="hover:text-belia-red">{shipping.email}</a></p>}
           {shipping.phone && <p className="text-text-secondary"><a href={`tel:${shipping.phone}`} className="hover:text-belia-red">{shipping.phone}</a></p>}
           <p className="text-text-secondary pt-1">{formatAddress(shipping) || 'Sin dirección'}</p>
+          {NOTIFY_STATUSES.includes(order.status) && (
+            <button
+              disabled={sending}
+              onClick={async () => { setSending(true); await onResend(); setSending(false); }}
+              className="mt-2 flex items-center gap-1 text-xs font-semibold text-belia-red hover:underline disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-[16px]">forward_to_inbox</span>
+              {sending ? 'Enviando…' : `Reenviar correo de «${order.status}»`}
+            </button>
+          )}
         </div>
         <div className="bg-white rounded-xl border border-divider p-5 text-sm space-y-1">
           <h4 className="text-xs font-bold uppercase tracking-wider text-text-secondary mb-2">Pago</h4>
@@ -121,20 +135,32 @@ export function AdminOrdersPage() {
   const [shortages, setShortages] = useState<Shortage[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<Order['status'] | ''>('');
 
   const fetchOrders = async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    let query = supabase
       .from('orders')
-      .select('*')
-      .order('created_at', { ascending: false });
+      .select('*', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+    if (statusFilter) query = query.eq('status', statusFilter);
+    const { data, count, error } = await query;
 
     if (error) alert('Error cargando pedidos: ' + error.message);
-    if (data) setOrders(data);
+    if (data) {
+      setOrders(data);
+      setTotal(count ?? 0);
+    }
     setLoading(false);
 
+    if (!data?.length) return setShortages([]);
     const { data: missing, error: missingError } = await (supabase.from('order_items') as any)
       .select('order_id, product_id, quantity, missing_quantity, product:products(name, sku)')
+      .in('order_id', (data as Order[]).map(o => o.id))
       .gt('missing_quantity', 0);
     if (missingError) console.error('Could not load the orders without stock:', missingError.message);
     else setShortages(missing as Shortage[]);
@@ -142,9 +168,26 @@ export function AdminOrdersPage() {
 
   useEffect(() => {
     void fetchOrders();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, statusFilter]);
 
   const [notice, setNotice] = useState<string | null>(null);
+
+  /** Emails the customer about the order's current status */
+  const notifyCustomer = async (orderId: string, sentText: string, failedText: string) => {
+    setNotice('Enviando correo al cliente…');
+    const { data, error: mailError } = await supabase.functions.invoke('notify-order-status', { body: { order_id: orderId } });
+    if (mailError || !data?.sent) {
+      const ctx = (mailError as { context?: Response } | null)?.context;
+      const body = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
+      const reason = data?.reason ?? body?.error ?? mailError?.message;
+      // Stays on screen: the administrator has to do something about it
+      setNotice(`${failedText}${reason ? ` (${reason})` : ''}. Puedes reintentarlo al abrir el pedido, con «Reenviar correo».`);
+      return;
+    }
+    setNotice(sentText);
+    setTimeout(() => setNotice(cur => (cur === sentText ? null : cur)), 5000);
+  };
 
   const handleStatusChange = async (orderId: string, newStatus: Order['status']) => {
     const current = orders.find(o => o.id === orderId);
@@ -168,23 +211,23 @@ export function AdminOrdersPage() {
     setOrders(orders.map(o => o.id === orderId ? { ...o, ...changes } : o));
 
     // DB Update (revert if it fails)
-    const { error } = await (supabase.from('orders') as any).update(changes).eq('id', orderId);
+    // Only if nobody changed it meanwhile (another administrator, an OXXO payment)
+    const { data: updated, error } = await (supabase.from('orders') as any)
+      .update(changes).eq('id', orderId).eq('status', current?.status).select('id');
     if (error) {
       setOrders(previous);
       alert('No se pudo actualizar el pedido: ' + error.message);
       return;
     }
+    if (!updated?.length) {
+      alert('El estado de este pedido cambió mientras lo veías. No se modificó nada; se va a actualizar la lista.');
+      await fetchOrders();
+      return;
+    }
 
     // Email the customer about the new status
     if (NOTIFY_STATUSES.includes(newStatus)) {
-      setNotice('Enviando correo al cliente…');
-      const { data, error: mailError } = await supabase.functions.invoke('notify-order-status', { body: { order_id: orderId } });
-      if (mailError || !data?.sent) {
-        setNotice(`Estado actualizado, pero no se envió el correo${data?.reason ? ` (${data.reason})` : mailError ? ` (${mailError.message})` : ''}.`);
-      } else {
-        setNotice('Estado actualizado y correo enviado al cliente ✓');
-      }
-      setTimeout(() => setNotice(null), 5000);
+      await notifyCustomer(orderId, 'Estado actualizado y correo enviado al cliente ✓', 'Estado actualizado, pero no se envió el correo');
     }
   };
 
@@ -199,6 +242,8 @@ export function AdminOrdersPage() {
     }
   };
 
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -211,6 +256,24 @@ export function AdminOrdersPage() {
       {notice && (
         <div className="mb-4 text-sm bg-surface-container text-text-primary px-4 py-3 rounded-lg border border-divider">{notice}</div>
       )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4 text-sm text-text-secondary">
+        <select
+          aria-label="Filtrar por estado"
+          value={statusFilter}
+          onChange={e => { setStatusFilter(e.target.value as Order['status'] | ''); setPage(0); }}
+          className="text-sm border-gray-300 rounded-lg"
+        >
+          <option value="">Todos los estados</option>
+          {ALL_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <div className="flex items-center gap-2">
+          <span>{total.toLocaleString('es-MX')} pedido{total === 1 ? '' : 's'}</span>
+          <button aria-label="Página anterior" onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0 || loading} className="px-3 py-1 rounded border border-divider disabled:opacity-40">‹</button>
+          <span>{page + 1} / {totalPages}</span>
+          <button aria-label="Página siguiente" onClick={() => setPage(p => p + 1)} disabled={page >= totalPages - 1 || loading} className="px-3 py-1 rounded border border-divider disabled:opacity-40">›</button>
+        </div>
+      </div>
 
       <div className="bg-white rounded-xl border border-divider overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
@@ -230,7 +293,7 @@ export function AdminOrdersPage() {
               {loading ? (
                 <tr><td colSpan={7} className="px-6 py-8 text-center text-text-meta">Cargando pedidos...</td></tr>
               ) : orders.length === 0 ? (
-                <tr><td colSpan={7} className="px-6 py-8 text-center text-text-meta">No hay pedidos registrados.</td></tr>
+                <tr><td colSpan={7} className="px-6 py-8 text-center text-text-meta">{statusFilter ? 'No hay pedidos con ese estado.' : 'No hay pedidos registrados.'}</td></tr>
               ) : (
                 orders.map((order) => {
                   const shipping = (order.shipping_address ?? {}) as OrderShipping;
@@ -284,7 +347,11 @@ export function AdminOrdersPage() {
                       {isOpen && (
                         <tr>
                           <td colSpan={7} className="p-0 border-t border-divider">
-                            <OrderDetail order={order} shortages={orderShortages} />
+                            <OrderDetail
+                              order={order}
+                              shortages={orderShortages}
+                              onResend={() => notifyCustomer(order.id, 'Correo reenviado al cliente ✓', 'No se pudo enviar el correo')}
+                            />
                           </td>
                         </tr>
                       )}

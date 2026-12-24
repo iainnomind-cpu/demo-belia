@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { Product } from '../../types/database';
 import { searchWords } from '../../lib/search';
+import { IMAGE_ACCEPT } from '../../lib/images';
+import { uploadImage } from '../../lib/uploadImage';
+import { ProductImage } from '../../components/catalog/ProductImage';
 
 const PAGE_SIZE = 50;
 type AdminProduct = Product & { price_proveedor: number | null };
@@ -218,35 +221,23 @@ export function AdminProductsPage() {
 
     // Upload image if selected
     if (imageFile) {
-      const fileExt = imageFile.name.split('.').pop();
-      const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
-      const filePath = `catalog/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('products')
-        .upload(filePath, imageFile);
-
-      if (uploadError) {
-        alert('Error subiendo imagen: ' + uploadError.message + '\n\nAsegúrate de haber creado un bucket llamado "products" en Supabase Storage y que sea Público.');
+      try {
+        finalImageUrl = await uploadImage(imageFile, 'catalog');
+      } catch (err) {
+        alert(err instanceof Error ? err.message : String(err));
         setSaving(false);
         return;
       }
-
-      const { data: publicUrlData } = supabase.storage
-        .from('products')
-        .getPublicUrl(filePath);
-
-      finalImageUrl = publicUrlData.publicUrl;
     }
 
     const payload = {
-      name: newProduct.name,
-      sku: newProduct.sku,
-      brand: newProduct.brand,
+      name: newProduct.name.trim(),
+      sku: newProduct.sku.trim(),
+      brand: newProduct.brand.trim(),
       price_publico: price,
       stock,
       category_id: newProduct.category_id || null,
-      image_url: finalImageUrl,
+      image_url: finalImageUrl.trim() || null, // Without a photo it is not shown in the store
       source: 'manual'
     };
 
@@ -258,7 +249,7 @@ export function AdminProductsPage() {
       setImageFile(null);
       void fetchProducts();
     } else {
-      alert('Error: ' + error.message);
+      alert(error.code === '23505' ? 'Ya existe un producto con ese SKU.' : 'No se pudo crear el producto: ' + error.message);
     }
     setSaving(false);
   };
@@ -358,7 +349,7 @@ export function AdminProductsPage() {
                 <div className="flex gap-2">
                   <input
                     type="file"
-                    accept="image/*"
+                    accept={IMAGE_ACCEPT}
                     onChange={e => setImageFile(e.target.files ? e.target.files[0] : null)}
                     className="flex-1 border border-gray-300 rounded-lg text-sm p-1.5 file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-belia-red/10 file:text-belia-red hover:file:bg-belia-red/20"
                   />
@@ -417,7 +408,7 @@ export function AdminProductsPage() {
                   <tr key={product.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <img src={product.image_url || 'https://placehold.co/80x80?text=%20'} alt="" className="w-10 h-10 rounded bg-surface-dim object-contain border border-divider" />
+                        <ProductImage src={product.image_url} alt="" width={384} loading="lazy" className="w-10 h-10 rounded bg-surface-dim object-contain border border-divider" />
                         <div>
                           <span className="font-medium text-text-primary line-clamp-2 max-w-[200px]">{product.name}</span>
                           <button onClick={() => setEditing(product)} className="text-xs font-semibold text-belia-red hover:underline flex items-center gap-0.5 mt-0.5">

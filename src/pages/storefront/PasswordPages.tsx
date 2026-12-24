@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { authErrorMessage } from '../../lib/authErrors';
 import { useAuth } from '../../hooks/useAuth';
 
 const inputClass =
@@ -120,7 +121,7 @@ export function NewPasswordPage() {
       setAskCurrent(true);
       return setError('Escribe también tu contraseña actual.');
     }
-    if (err) return setError(err.message);
+    if (err) return setError(authErrorMessage(err));
     setDone(true);
   };
 

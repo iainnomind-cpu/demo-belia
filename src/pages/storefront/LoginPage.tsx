@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { usePageTitle } from '../../hooks/usePageTitle';
 
 type LoginView = 'options' | 'login' | 'register';
 
 export function LoginPage() {
+  usePageTitle('Iniciar sesión');
   const { user, signIn, signUp, signInWithOAuth, loading } = useAuth();
   const location = useLocation();
   const [searchParams] = useSearchParams();

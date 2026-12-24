@@ -1,5 +1,16 @@
 {
+  "images": {
+    "sizes": [384, 828],
+    "qualities": [75],
+    "formats": ["image/webp"],
+    "minimumCacheTTL": 2678400,
+    "remotePatterns": [
+      { "protocol": "https", "hostname": "dl.dropboxusercontent.com" },
+      { "protocol": "https", "hostname": "zadlrxysncevacporlwb.supabase.co", "pathname": "/storage/v1/object/public/**" }
+    ]
+  },
   "rewrites": [
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     {
       "source": "/(.*)",
       "destination": "/"

@@ -11,7 +11,6 @@ export function AdminLayout() {
   };
 
   const menuItems = [
-    { path: '/admin', icon: 'dashboard', label: 'Dashboard', end: true },
     { path: '/admin/orders', icon: 'receipt_long', label: 'Pedidos' },
     { path: '/admin/customers', icon: 'group', label: 'Clientes' },
     { path: '/admin/products', icon: 'inventory_2', label: 'Productos' },
@@ -25,13 +24,17 @@ export function AdminLayout() {
     <div className="min-h-screen bg-surface-bright flex flex-col md:flex-row">
       {/* Sidebar Navigation */}
       <aside className="w-full md:w-64 bg-white border-r border-divider flex flex-col flex-shrink-0 z-10 shadow-sm md:shadow-none sticky md:fixed md:h-screen top-0">
-        <div className="p-6 border-b border-divider flex items-center justify-between md:justify-center">
+        <div className="px-4 py-3 md:p-6 border-b border-divider flex items-center justify-between md:justify-center">
           <Link to="/" className="font-headline-md text-2xl font-bold text-belia-red">
             Belia Admin
           </Link>
-          <div className="md:hidden">
-            <span className="material-symbols-outlined text-text-meta text-sm">Ver Menú </span>
-          </div>
+          <button
+            onClick={handleSignOut}
+            className="md:hidden flex items-center gap-1 text-sm font-medium text-text-secondary hover:text-error"
+          >
+            <span className="material-symbols-outlined text-[18px]">logout</span>
+            Cerrar sesión
+          </button>
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 hidden md:block">
@@ -40,7 +43,6 @@ export function AdminLayout() {
               <li key={item.path}>
                 <NavLink 
                   to={item.path} 
-                  end={item.end}
                   className={({ isActive }) => `
                     flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors
                     ${isActive 
@@ -63,7 +65,6 @@ export function AdminLayout() {
              <NavLink 
              key={item.path}
              to={item.path} 
-             end={item.end}
              className={({ isActive }) => `
                flex items-center gap-1 px-3 py-2 rounded-lg text-sm whitespace-nowrap
                ${isActive 

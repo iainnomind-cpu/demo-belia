@@ -51,7 +51,7 @@ export function MobileMenu({ isOpen, onClose, categoryTree, onOpenAuth, isLogged
                 className="flex items-center"
               >
                 <img
-                  src="/logo.jpeg"
+                  src="/logo.png"
                   alt="Belia"
                   className="h-10 w-auto object-contain"
                 />
