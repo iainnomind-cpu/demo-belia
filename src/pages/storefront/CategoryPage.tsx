@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
-import { motion, type Variants } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useProducts } from '../../hooks/useProducts';
 import { getValidPromo } from '../../lib/pricing';
 import { searchWords } from '../../lib/search';
@@ -8,53 +8,17 @@ import { usePageTitle } from '../../hooks/usePageTitle';
 import { useCategories } from '../../hooks/useCategories';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabase';
-import { ProductCard } from '../../components/catalog/ProductCard';
+import { ProductCard, ProductSkeletons, type CardLayout } from '../../components/catalog/ProductCard';
+import { catalogGridClass } from '../../components/catalog/productGrid';
 import { FiltersSidebar } from '../../components/catalog/FiltersSidebar';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
+import { EmptyState, Spinner } from '../../components/ui/Feedback';
+import { Icon } from '../../components/ui/Icon';
+import { useDialog } from '../../hooks/useDialog';
 import type { SupplierProduct } from '../../types/database';
 
-type ViewMode = 'grid' | 'list';
-
-const containerVariants: Variants = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.05 } },
-};
-const itemVariants: Variants = {
-  hidden:  { opacity: 0, y: 12 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } },
-};
-
-function ProductSkeleton({ viewMode }: { viewMode: ViewMode }) {
-  if (viewMode === 'list') {
-    return (
-      <div className="bg-white rounded-xl border border-divider p-4 flex gap-4 animate-pulse">
-        <div className="w-24 h-24 rounded-lg bg-surface-container-low flex-shrink-0" />
-        <div className="flex-1 space-y-2 py-1">
-          <div className="h-3 bg-surface-container-low rounded-full w-1/4" />
-          <div className="h-4 bg-surface-container rounded-full w-3/4" />
-          <div className="h-3 bg-surface-container-low rounded-full w-1/2" />
-        </div>
-        <div className="w-20 h-8 rounded-full bg-surface-container-low self-center" />
-      </div>
-    );
-  }
-  return (
-    <div className="bg-white rounded-2xl border border-divider overflow-hidden animate-pulse">
-      <div className="aspect-square bg-surface-container-low" />
-      <div className="p-4 space-y-2">
-        <div className="h-3 bg-surface-container-low rounded-full w-1/3" />
-        <div className="h-4 bg-surface-container rounded-full w-4/5" />
-        <div className="h-4 bg-surface-container-low rounded-full w-3/5" />
-        <div className="flex justify-between pt-2">
-          <div className="h-5 bg-surface-container-high rounded-full w-1/3" />
-          <div className="w-9 h-9 rounded-full bg-surface-container-low" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /**
- * CategoryPage — Premium PLP with sidebar filters, grid/list toggle, infinite scroll.
+ * CategoryPage — Product listing with sidebar filters, grid/list toggle, infinite scroll.
  * Supports slug-based routing + search query param.
  * Max 3 clicks validated: home → header nav → this page.
  */
@@ -66,8 +30,9 @@ export function CategoryPage() {
 
   const { categories, loading: catsLoading } = useCategories();
   const { user } = useAuth();
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
+  const [viewMode, setViewMode] = useState<CardLayout>('grid');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const filtersRef = useDialog<HTMLDivElement>(mobileFiltersOpen, () => setMobileFiltersOpen(false));
 
   const category = categories.find(c => c.slug === slug);
   const categoryId = slug === 'todos' ? undefined : category?.id;
@@ -165,229 +130,185 @@ export function CategoryPage() {
   ])].filter((b): b is string => !!b).sort((a, b) => a.localeCompare(b, 'es'));
 
   const categoryName = slug === 'todos'
-    ? (query ? `Resultados para "${query}"` : promoOnly ? '🔥 Ofertas Especiales' : 'Todos los productos')
+    ? (query ? `Resultados para "${query}"` : promoOnly ? 'Ofertas Especiales' : 'Todos los productos')
     : category?.name ?? (catsLoading ? '…' : 'Categoría');
 
   usePageTitle(query ? `Buscar: ${query}` : promoOnly ? 'Ofertas' : slug === 'todos' ? 'Todos los productos' : category?.name);
 
   const hasActiveFilters = !!(filters.brand || filters.minPrice || filters.maxPrice);
 
+  // Shortcuts to the next level: subcategories of this category (or its siblings); in "Todos", the main categories
+  const shortcuts = query ? [] : categories.filter(c =>
+    c.parent_id === (slug === 'todos' ? null : category?.parent_id ?? category?.id));
+  const parent = category?.parent_id ? categories.find(c => c.id === category.parent_id) : undefined;
+
+  const clearFilters = () => setFilters(prev => ({ ...prev, brand: undefined, minPrice: undefined, maxPrice: undefined }));
+
   if (categoryNotFound) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4 bg-belia-cream">
-        <span className="material-symbols-outlined text-6xl text-text-meta opacity-50 mb-3">category</span>
-        <h2 className="text-2xl font-bold text-belia-charcoal mb-2">Categoría no disponible</h2>
-        <p className="text-text-secondary text-sm mb-6 max-w-sm">Esta categoría no existe o por ahora no tiene productos disponibles.</p>
+      <EmptyState icon="category" title="Categoría no disponible" text="Esta categoría no existe o por ahora no tiene productos disponibles.">
         <Link to="/categoria/todos" className="btn-primary">Ver todos los productos</Link>
-      </div>
+      </EmptyState>
     );
   }
 
+  const count = !promoOnly && total !== null ? total : filteredProducts.length;
+
   return (
-    <div className="bg-belia-cream min-h-screen">
+    <div className="container-belia pt-5 pb-12 md:pb-16">
+      <Breadcrumb
+        items={[
+          { label: 'Inicio', to: '/' },
+          ...(slug !== 'todos' ? [{ label: 'Catálogo', to: '/categoria/todos' }] : []),
+          ...(parent ? [{ label: parent.name, to: `/categoria/${parent.slug}` }] : []),
+          { label: categoryName },
+        ]}
+      />
 
-      {/* ─── Breadcrumb + Page header ───────────────────────────── */}
-      <div className="bg-white border-b border-divider">
-        <div className="container-belia py-6">
-          {/* Breadcrumb */}
-          <nav className="flex items-center gap-1.5 text-[12px] text-text-meta mb-3" aria-label="Breadcrumb">
-            <Link to="/" className="hover:text-belia-red transition-colors">Inicio</Link>
-            <span className="material-symbols-outlined text-[12px]">chevron_right</span>
-            {slug !== 'todos' && (
-              <>
-                <Link to="/categoria/todos" className="hover:text-belia-red transition-colors">Catálogo</Link>
-                <span className="material-symbols-outlined text-[12px]">chevron_right</span>
-              </>
-            )}
-            <span className="text-text-secondary font-medium">{categoryName}</span>
-          </nav>
+      <h1 className="text-title-lg font-bold text-belia-charcoal mt-3 break-words">{categoryName}</h1>
 
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <h1 className="section-title">{categoryName}</h1>
-              <p className="text-sm text-text-meta mt-1.5">
-                {loading ? 'Cargando…' : (() => {
-                  const n = !promoOnly && total !== null ? total : filteredProducts.length;
-                  return `${n} producto${n !== 1 ? 's' : ''}`;
-                })()}
-                {hasActiveFilters && (
-                  <span className="ml-2 text-belia-red font-semibold">· Filtros activos</span>
-                )}
-              </p>
-            </div>
+      {shortcuts.length > 0 && (
+        <nav aria-label={slug === 'todos' ? 'Categorías' : 'Subcategorías'} className="mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex sm:flex-wrap gap-2 overflow-x-auto hide-scrollbar py-1">
+          {parent && (
+            <Link to={`/categoria/${parent.slug}`} className="inline-flex items-center min-h-[40px] px-4 rounded-full border border-outline text-sm font-medium whitespace-nowrap hover:border-belia-red-700 hover:text-belia-red-700 transition-colors">
+              Todo
+            </Link>
+          )}
+          {shortcuts.map(c => (
+            <Link
+              key={c.id}
+              to={`/categoria/${c.slug}`}
+              aria-current={c.slug === slug ? 'page' : undefined}
+              className={`inline-flex items-center min-h-[40px] px-4 rounded-full border text-sm font-medium whitespace-nowrap transition-colors ${
+                c.slug === slug
+                  ? 'bg-belia-charcoal border-belia-charcoal text-white'
+                  : 'border-outline text-belia-charcoal hover:border-belia-red-700 hover:text-belia-red-700'
+              }`}
+            >
+              {c.name}
+            </Link>
+          ))}
+        </nav>
+      )}
 
-            {/* View mode + mobile filter btn */}
-            <div className="flex items-center gap-2">
+      {/* ─── Toolbar ────────────────────────────────────────────── */}
+      <div className="mt-6 flex items-center justify-between gap-4 border-y border-divider py-2 min-h-[61px]">
+        <p className="text-sm text-text-secondary" role="status">
+          {loading ? 'Cargando…' : `${count} producto${count !== 1 ? 's' : ''}`}
+          {hasActiveFilters && <span className="text-belia-red-700 font-semibold"> · Filtros activos</span>}
+        </p>
+
+        <div className="flex items-center gap-2">
+          <button onClick={() => setMobileFiltersOpen(true)} aria-haspopup="dialog" className="btn-secondary lg:hidden">
+            <Icon name="tune" />
+            Filtros
+          </button>
+          <div role="group" aria-label="Vista" className="hidden sm:flex items-center">
+            {([['grid', 'grid_view', 'Vista cuadrícula'], ['list', 'view_list', 'Vista lista']] as const).map(([mode, icon, label]) => (
               <button
-                onClick={() => setMobileFiltersOpen(true)}
-                className="lg:hidden flex items-center gap-1.5 px-4 py-2 rounded-full border border-divider bg-white text-sm font-semibold text-text-secondary hover:border-belia-coral hover:text-belia-red transition-colors"
+                key={mode}
+                onClick={() => setViewMode(mode)}
+                aria-label={label}
+                aria-pressed={viewMode === mode}
+                className={`btn-icon ${viewMode === mode ? 'text-belia-red-700 bg-belia-blush' : 'text-text-meta'}`}
               >
-                <span className="material-symbols-outlined text-[16px]">tune</span>
-                Filtros
-                {hasActiveFilters && <span className="w-2 h-2 rounded-full bg-belia-red" />}
+                <Icon name={icon} className="text-[22px]" />
               </button>
-
-              <div className="hidden sm:flex items-center gap-1 bg-surface-container-low rounded-full p-1 border border-divider">
-                <button
-                  onClick={() => setViewMode('grid')}
-                  className={`p-1.5 rounded-full transition-all ${viewMode === 'grid' ? 'bg-white text-belia-red shadow-belia-sm' : 'text-text-meta hover:text-text-secondary'}`}
-                  aria-label="Vista cuadrícula"
-                >
-                  <span className="material-symbols-outlined text-[18px]">grid_view</span>
-                </button>
-                <button
-                  onClick={() => setViewMode('list')}
-                  className={`p-1.5 rounded-full transition-all ${viewMode === 'list' ? 'bg-white text-belia-red shadow-belia-sm' : 'text-text-meta hover:text-text-secondary'}`}
-                  aria-label="Vista lista"
-                >
-                  <span className="material-symbols-outlined text-[18px]">view_list</span>
-                </button>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </div>
 
-      {/* ─── Main layout: sidebar + grid ────────────────────────── */}
-      <div className="container-belia py-8 flex flex-col lg:flex-row gap-8">
+      <div className="mt-8 flex gap-10 xl:gap-12">
+        <aside aria-label="Filtros" className="hidden lg:block w-56 flex-shrink-0">
+          <div className="sticky top-[150px]">
+            <FiltersSidebar brands={uniqueBrands} currentFilters={filters} onFilterChange={setFilters} />
+          </div>
+        </aside>
 
-        {/* Sidebar desktop */}
-        <div className="hidden lg:block">
-          <FiltersSidebar
-            brands={uniqueBrands}
-            currentFilters={filters}
-            onFilterChange={setFilters}
-          />
-        </div>
-
-        {/* ─── Product area ──────────────────────────────── */}
         <div className="flex-1 min-w-0">
+          {loading && filteredProducts.length === 0 && <ProductSkeletons count={8} layout={viewMode} />}
 
-          {/* Loading state */}
-          {loading && filteredProducts.length === 0 && (
-            <motion.div
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              className={viewMode === 'grid'
-                ? 'grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-5'
-                : 'flex flex-col gap-3'
-              }
-            >
-              {Array.from({ length: 9 }).map((_, i) => (
-                <motion.div key={i} variants={itemVariants}>
-                  <ProductSkeleton viewMode={viewMode} />
-                </motion.div>
-              ))}
-            </motion.div>
-          )}
-
-          {/* Error state */}
           {!loading && error && (
-            <div className="flex flex-col items-center justify-center py-24 text-center">
-              <span className="material-symbols-outlined text-5xl text-error mb-3">error</span>
-              <h3 className="text-xl font-bold text-belia-charcoal mb-2">No pudimos cargar los productos</h3>
-              <p className="text-text-secondary text-sm max-w-sm mb-6">Intenta de nuevo en unos momentos.</p>
-              <button onClick={() => setFilters(prev => ({ ...prev }))} className="btn-primary text-sm">Reintentar</button>
-            </div>
+            <EmptyState as="h2" icon="error" title="No pudimos cargar los productos" text="Intenta de nuevo en unos momentos." className="min-h-[40vh]">
+              <button onClick={() => setFilters(prev => ({ ...prev }))} className="btn-primary">Reintentar</button>
+            </EmptyState>
           )}
 
-          {/* Empty state */}
           {!loading && !error && filteredProducts.length === 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center justify-center py-24 text-center"
+            <EmptyState
+              as="h2"
+              className="min-h-[40vh]"
+              icon={promoOnly && !hasActiveFilters ? 'sell' : 'search_off'}
+              title={promoOnly && !hasActiveFilters ? 'Por ahora no hay ofertas' : 'Sin resultados'}
+              text={promoOnly && !hasActiveFilters
+                ? 'Vuelve pronto: aquí aparecerán los productos con precio especial.'
+                : 'Intenta ajustando los filtros o explora otra categoría.'}
             >
-              <span className="text-6xl mb-4" role="img" aria-label="Sin resultados">🔍</span>
-              <h3 className="text-xl font-bold text-belia-charcoal mb-2">{promoOnly && !hasActiveFilters ? 'Por ahora no hay ofertas' : 'Sin resultados'}</h3>
-              <p className="text-text-secondary text-sm max-w-xs">
-                {promoOnly && !hasActiveFilters
-                  ? 'Vuelve pronto: aquí aparecerán los productos con precio especial.'
-                  : 'Intenta ajustando los filtros o explora otra categoría.'}
-              </p>
-              <button
-                onClick={() => setFilters(prev => ({ ...prev, brand: undefined, minPrice: undefined, maxPrice: undefined }))}
-                className="btn-primary text-sm mt-6"
-              >
-                Limpiar filtros
-              </button>
-            </motion.div>
+              {hasActiveFilters && <button onClick={clearFilters} className="btn-primary">Limpiar filtros</button>}
+              {(!hasActiveFilters || slug !== 'todos') && (
+                <Link to="/categoria/todos" className={hasActiveFilters ? 'btn-secondary' : 'btn-primary'}>Ver todos los productos</Link>
+              )}
+            </EmptyState>
           )}
 
-          {/* Product grid */}
           {filteredProducts.length > 0 && (
-            <motion.div
-              key={viewMode}
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              className={viewMode === 'grid'
-                ? 'grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-5'
-                : 'flex flex-col gap-3'
-              }
-            >
+            <div className={viewMode === 'grid' ? catalogGridClass : 'border-t border-divider -mt-8 lg:mt-0'}>
               {filteredProducts.map(product => (
-                <motion.div key={product.id} variants={itemVariants}>
-                  <ProductCard product={product} supplierPrice={product.supplierPrice} />
-                </motion.div>
+                <ProductCard key={product.id} product={product} supplierPrice={product.supplierPrice} layout={viewMode} />
               ))}
-            </motion.div>
+            </div>
           )}
 
           {/* Infinite scroll trigger */}
-          <div ref={observerTarget} className="flex justify-center items-center h-16 mt-6">
-            {loadingMore && (
-              <div className="flex items-center gap-2 text-text-meta text-sm">
-                <div className="w-5 h-5 border-2 border-belia-coral border-t-transparent rounded-full animate-spin" />
-                Cargando más productos…
-              </div>
-            )}
-            {!hasMore && filteredProducts.length > 0 && (
-              <p className="text-text-meta text-xs font-medium">
-                ✓ Mostrando todos los productos
-              </p>
-            )}
+          <div ref={observerTarget} className="flex justify-center items-center h-16 mt-8 text-sm text-text-meta" role="status">
+            {loadingMore && <span className="flex items-center gap-3"><Spinner className="h-5 w-5 text-belia-red-600" />Cargando más productos…</span>}
+            {!hasMore && filteredProducts.length > 0 && 'Mostrando todos los productos'}
           </div>
         </div>
       </div>
 
-      {/* ─── Mobile filter drawer ────────────────────────────────── */}
-      {mobileFiltersOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={() => setMobileFiltersOpen(false)}
-          />
-          <motion.div
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-            className="absolute right-0 top-0 h-full w-[85vw] max-w-sm bg-white shadow-mega-menu flex flex-col"
-          >
-            <div className="flex items-center justify-between p-5 border-b border-divider">
-              <h2 className="font-bold text-belia-charcoal flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-belia-red">tune</span>
-                Filtros
-              </h2>
-              <button
-                onClick={() => setMobileFiltersOpen(false)}
-                className="p-2 rounded-full hover:bg-surface-container transition-colors"
-              >
-                <span className="material-symbols-outlined text-[20px] text-text-secondary">close</span>
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-5">
-              <FiltersSidebar
-                brands={uniqueBrands}
-                currentFilters={filters}
-                onFilterChange={(f) => { setFilters(f); setMobileFiltersOpen(false); }}
-              />
-            </div>
-          </motion.div>
-        </div>
-      )}
+      {/* ─── Mobile filter panel ─────────────────────────────────── */}
+      <AnimatePresence>
+        {mobileFiltersOpen && (
+          <div className="fixed inset-0 z-[60] lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="absolute inset-0 bg-belia-charcoal/50"
+              onClick={() => setMobileFiltersOpen(false)}
+            />
+            <motion.div
+              ref={filtersRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Filtros"
+              tabIndex={-1}
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
+              className="absolute right-0 top-0 h-full w-[88vw] max-w-[380px] bg-white shadow-belia-xl flex flex-col focus:outline-none"
+            >
+              <div className="flex items-center justify-between h-16 pl-5 pr-3 border-b border-divider flex-shrink-0">
+                <h2 className="text-title-sm font-bold text-belia-charcoal">Filtros</h2>
+                <button onClick={() => setMobileFiltersOpen(false)} aria-label="Cerrar filtros" className="btn-icon">
+                  <Icon name="close" className="text-[24px]" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto overscroll-contain p-5">
+                <FiltersSidebar
+                  brands={uniqueBrands}
+                  currentFilters={filters}
+                  onFilterChange={(f) => { setFilters(f); setMobileFiltersOpen(false); }}
+                />
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

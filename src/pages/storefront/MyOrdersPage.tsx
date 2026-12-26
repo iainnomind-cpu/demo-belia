@@ -5,6 +5,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import { formatPrice } from '../../lib/pricing';
 import { orderNumber, trackingText, STATUS_STYLES } from '../../lib/orders';
+import { EmptyState, PageLoading } from '../../components/ui/Feedback';
+import { Icon } from '../../components/ui/Icon';
 import type { Order } from '../../types/database';
 
 /** MyOrdersPage — The logged-in customer's order history (/mis-pedidos). */
@@ -33,52 +35,45 @@ export function MyOrdersPage() {
   if (!user) return <Navigate to="/login" replace state={{ from: '/mis-pedidos' }} />;
 
   return (
-    <div className="bg-belia-cream min-h-screen py-10 md:py-16">
-      <div className="container-belia max-w-3xl">
-        <h1 className="text-3xl font-extrabold tracking-tight text-belia-charcoal mb-1">Mis pedidos</h1>
-        <p className="text-sm text-text-secondary mb-8">{user.email}</p>
+    <div className="container-belia py-10 md:py-14 min-h-[60vh]">
+      <div className="max-w-3xl mx-auto">
+        <h1 className="text-title-lg font-bold text-belia-charcoal">Mis pedidos</h1>
+        <p className="text-text-secondary mt-1 mb-8 break-all">{user.email}</p>
 
         {loading ? (
-          <div className="flex justify-center py-16">
-            <div className="animate-spin h-10 w-10 border-t-4 border-belia-red rounded-full" />
-          </div>
+          <PageLoading className="min-h-[30vh]" />
         ) : orders.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-divider p-10 text-center">
-            <span className="material-symbols-outlined text-5xl text-text-meta opacity-50">shopping_bag</span>
-            <p className="font-bold text-belia-charcoal mt-3 mb-1">Aún no tienes pedidos</p>
-            <p className="text-sm text-text-secondary mb-6">Cuando compres, aquí podrás ver el estado de tus envíos.</p>
-            <Link to="/categoria/todos" className="btn-primary">Ver productos</Link>
+          <div className="card">
+            <EmptyState as="h2" className="" icon="shopping_bag" title="Aún no tienes pedidos" text="Cuando compres, aquí podrás ver el estado de tus envíos.">
+              <Link to="/categoria/todos" className="btn-primary">Ver productos</Link>
+            </EmptyState>
           </div>
         ) : (
-          <div className="space-y-3">
+          <ul className="space-y-3">
             {orders.map(order => {
               const status = STATUS_STYLES[order.status];
               const tracking = trackingText(order.tracking_info);
               return (
-                <Link
-                  key={order.id}
-                  to={`/pedido/${order.id}`}
-                  className="block bg-white rounded-2xl border border-divider p-5 hover:border-belia-coral hover:shadow-belia-sm transition-all"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="font-mono font-bold text-belia-charcoal">#{orderNumber(order.id)}</p>
-                      <p className="text-xs text-text-meta">{new Date(order.created_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                <li key={order.id}>
+                  <Link to={`/pedido/${order.id}`} className="card flex items-center gap-4 p-5 hover:border-belia-red-700 transition-colors">
+                    <div className="flex-1 min-w-0 grid sm:grid-cols-[1fr_auto_7rem] items-center gap-x-6 gap-y-3">
+                      <div>
+                        <p className="font-bold text-belia-charcoal">#{orderNumber(order.id)}</p>
+                        <p className="text-sm text-text-meta">{new Date(order.created_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                        {tracking && <p className="text-sm text-text-secondary mt-1">Guía: <strong>{tracking}</strong></p>}
+                      </div>
+                      <span className={`badge justify-self-start ${status.className}`}>
+                        <Icon name={status.icon} className="text-[16px]" />
+                        {status.label}
+                      </span>
+                      <p className="font-bold tabular-nums text-belia-charcoal sm:text-right">{formatPrice(order.total_amount)}</p>
                     </div>
-                    <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full ${status.className}`}>
-                      <span className="material-symbols-outlined text-[14px]">{status.icon}</span>
-                      {status.label}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-belia-charcoal">{formatPrice(order.total_amount)}</span>
-                      <span className="material-symbols-outlined text-text-meta">chevron_right</span>
-                    </div>
-                  </div>
-                  {tracking && <p className="text-xs text-text-secondary mt-3">Guía: <strong>{tracking}</strong></p>}
-                </Link>
+                    <Icon name="chevron_right" className="text-[22px] text-text-meta" />
+                  </Link>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </div>
     </div>

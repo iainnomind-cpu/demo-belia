@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { initialAuthError } from '../../lib/authRedirectError';
+import { Icon } from '../ui/Icon';
 
 const ERROR_PARAMS = ['error', 'error_code', 'error_description'];
 
@@ -19,12 +20,12 @@ export function AuthErrorBanner() {
   if (!message) return null;
 
   return (
-    <div role="alert" className="bg-red-50 border-b border-red-200 text-red-700">
-      <div className="container-belia flex items-start gap-3 py-3 text-sm">
-        <span className="material-symbols-outlined text-[20px] flex-shrink-0">error</span>
+    <div role="alert" className="bg-[#FDF0EF] border-b border-[#EFC5C1] text-on-error-container">
+      <div className="container-belia flex items-center gap-3 py-1.5 text-sm">
+        <Icon name="error" />
         <p className="flex-1">{message}</p>
-        <button type="button" onClick={() => setMessage(null)} aria-label="Cerrar aviso" className="flex-shrink-0 hover:text-red-900">
-          <span className="material-symbols-outlined text-[20px]">close</span>
+        <button type="button" onClick={() => setMessage(null)} aria-label="Cerrar aviso" className="btn-icon text-current">
+          <Icon name="close" />
         </button>
       </div>
     </div>

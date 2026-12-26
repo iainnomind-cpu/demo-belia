@@ -10,6 +10,10 @@ export default {
       colors: {
         // ─── Belia Brand Palette ────────────────────────────────────────
         "belia-red":     "#F6423C",   // Primario: CTAs, acentos de marca
+        // El rojo de marca con texto blanco encima da 3.6:1 de contraste (mínimo legible: 4.5:1).
+        // Estos dos tonos del mismo rojo son para botones y textos; el de marca, para acentos e iconos.
+        "belia-red-600": "#D9302A",   // Fondo de botones con texto blanco (4.8:1)
+        "belia-red-700": "#B8231C",   // Texto y enlaces rojos sobre blanco, crema o rosa (≥5.5:1); hover de botones
         "belia-coral":   "#FB7A76",   // Secundario: hovers, degradados suaves
         "belia-pink":    "#FF8FA3",   // Acento rosa (pedido por cliente: "más rosa")
         "belia-blush":   "#FFF0F3",   // Fondo rosa muy suave para tarjetas
@@ -33,7 +37,7 @@ export default {
         // ─── Tokens semánticos de texto ────────────────────────────────
         "text-primary":    "#1A1A1A",
         "text-secondary":  "#4A4A4A",
-        "text-meta":       "#9A9A9A",
+        "text-meta":       "#6B6463",   // Texto auxiliar: 5.8:1 sobre blanco (belia-gray no es legible como texto)
         "on-primary":      "#FFFFFF",
         "on-background":   "#1A1A1A",
         "on-surface":      "#1A1A1A",
@@ -46,7 +50,8 @@ export default {
         "secondary-container": "#FFD9E1",
         "error":             "#BA1A1A",
         "error-container":   "#FFDAD6",
-        "success-green":     "#2B8A3E",
+        "success-green":     "#237A36",
+        "success-container": "#E8F4EA",
 
         // ─── Bordes y divisores ────────────────────────────────────────
         "divider":           "#EEDDE0",
@@ -98,15 +103,24 @@ export default {
         // Si el cliente provee licencia TT Norms, solo cambiar aquí ↑
       },
 
-      // ─── Radio de borde premium (Double-Bezel) ─────────────────────────
+      // ─── Escala tipográfica (tamaño / interlineado) ─────────────────────
+      // El texto más pequeño de la tienda es text-xs (12px).
+      fontSize: {
+        "display":  ["clamp(2rem, 1.35rem + 2.6vw, 3.25rem)", { lineHeight: "1.08", letterSpacing: "-0.03em" }],
+        "title-lg": ["clamp(1.625rem, 1.4rem + 1vw, 2.125rem)", { lineHeight: "1.18", letterSpacing: "-0.022em" }],
+        "title":    ["clamp(1.375rem, 1.25rem + 0.6vw, 1.75rem)", { lineHeight: "1.22", letterSpacing: "-0.018em" }],
+        "title-sm": ["1.125rem", { lineHeight: "1.4", letterSpacing: "-0.01em" }],
+      },
+
+      // ─── Radios: lg = botones y campos, xl = tarjetas, 2xl = paneles ────
       borderRadius: {
-        "DEFAULT": "0.5rem",
-        "sm":      "0.375rem",
-        "md":      "0.75rem",
-        "lg":      "1rem",
-        "xl":      "1.25rem",
-        "2xl":     "1.5rem",
-        "3xl":     "2rem",
+        "sm":      "0.25rem",
+        "DEFAULT": "0.375rem",
+        "md":      "0.5rem",
+        "lg":      "0.625rem",
+        "xl":      "0.875rem",
+        "2xl":     "1.125rem",
+        "3xl":     "1.5rem",
         "full":    "9999px",
       },
 
@@ -135,14 +149,14 @@ export default {
         "800": "800ms",
       },
 
-      // ─── Box shadows premium (difusos, no duros) ──────────────────────
+      // ─── Sombras neutras: solo para lo que flota (menús, paneles) ──────
       boxShadow: {
-        "belia-sm":   "0 2px 12px rgba(246, 66, 60, 0.08)",
-        "belia-md":   "0 8px 32px rgba(246, 66, 60, 0.12)",
-        "belia-lg":   "0 16px 48px rgba(246, 66, 60, 0.16)",
-        "belia-xl":   "0 24px 64px rgba(246, 66, 60, 0.20)",
-        "card-hover": "0 12px 40px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(246, 66, 60, 0.06)",
-        "mega-menu":  "0 16px 48px rgba(0, 0, 0, 0.10), 0 2px 8px rgba(0, 0, 0, 0.04)",
+        "belia-sm":   "0 1px 2px rgba(35, 35, 35, 0.06)",
+        "belia-md":   "0 4px 16px rgba(35, 35, 35, 0.08)",
+        "belia-lg":   "0 12px 32px rgba(35, 35, 35, 0.12)",
+        "belia-xl":   "0 24px 56px rgba(35, 35, 35, 0.18)",
+        "card-hover": "0 8px 24px rgba(35, 35, 35, 0.08)",
+        "mega-menu":  "0 16px 40px rgba(35, 35, 35, 0.12)",
         "inner-glow": "inset 0 1px 1px rgba(255, 255, 255, 0.15)",
       },
 

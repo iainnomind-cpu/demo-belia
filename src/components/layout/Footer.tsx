@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useBusinessInfo, whatsappUrl } from '../../hooks/useSiteContent';
 import { useCategories } from '../../hooks/useCategories';
+import { Icon } from '../ui/Icon';
+import { FacebookIcon, InstagramIcon, WhatsAppIcon } from '../ui/BrandIcons';
 
 // Social links are typed in the admin: only real https links are shown
 // (a "javascript:" or other scheme would run when clicked).
@@ -8,6 +11,31 @@ const httpsOnly = (url?: string) => {
   const value = url?.trim();
   return value && /^https:\/\/[^\s]+$/i.test(value) ? value : null;
 };
+
+const linkClass = 'inline-flex items-center min-h-[36px] text-white/75 hover:text-white hover:underline underline-offset-4';
+
+function Column({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <h2 className="text-sm font-semibold tracking-normal text-white mb-2">{title}</h2>
+      <ul className="text-sm">{children}</ul>
+    </div>
+  );
+}
+
+function Social({ href, label, children }: { href: string; label: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={label}
+      className="w-11 h-11 rounded-full border border-white/20 text-white flex items-center justify-center hover:bg-white hover:text-belia-charcoal transition-colors"
+    >
+      {children}
+    </a>
+  );
+}
 
 export function Footer() {
   const info = useBusinessInfo();
@@ -17,67 +45,54 @@ export function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="bg-belia-charcoal text-white/80 mt-0">
-      <div className="container-belia py-12 grid grid-cols-2 md:grid-cols-4 gap-8 text-sm">
+    <footer className="on-dark bg-belia-charcoal text-white/75">
+      <div className="container-belia pt-14 pb-12 grid grid-cols-2 md:grid-cols-[1.6fr_1fr_1fr_1.3fr] gap-x-8 gap-y-10">
         <div className="col-span-2 md:col-span-1">
-          <img src="/logo.png" alt={info.nombre_comercial} className="h-12 w-auto mb-4" />
-          <p className="text-white/60 text-xs leading-relaxed mb-4">
+          <img src="/logo-192.png" alt={info.nombre_comercial} width={64} height={64} className="h-16 w-16 mb-5" loading="lazy" />
+          <p className="text-sm leading-relaxed max-w-xs mb-6">
             Productos de belleza profesional 100% originales, para el hogar y para profesionales.
           </p>
           <div className="flex gap-3">
             {info.whatsapp && (
-              <a href={whatsappUrl(info.whatsapp, 'Hola, tengo una pregunta')} target="_blank" rel="noopener noreferrer" className="w-9 h-9 rounded-full bg-white/10 hover:bg-belia-red flex items-center justify-center transition-colors" aria-label="WhatsApp">
-                <span className="material-symbols-outlined text-[18px]">chat</span>
-              </a>
+              <Social href={whatsappUrl(info.whatsapp, 'Hola, tengo una pregunta')} label="WhatsApp"><WhatsAppIcon /></Social>
             )}
-            {instagram && (
-              <a href={instagram} target="_blank" rel="noopener noreferrer" className="w-9 h-9 rounded-full bg-white/10 hover:bg-belia-red flex items-center justify-center transition-colors text-[11px] font-bold" aria-label="Instagram">IG</a>
-            )}
-            {facebook && (
-              <a href={facebook} target="_blank" rel="noopener noreferrer" className="w-9 h-9 rounded-full bg-white/10 hover:bg-belia-red flex items-center justify-center transition-colors text-[11px] font-bold" aria-label="Facebook">FB</a>
-            )}
+            {instagram && <Social href={instagram} label="Instagram"><InstagramIcon /></Social>}
+            {facebook && <Social href={facebook} label="Facebook"><FacebookIcon /></Social>}
           </div>
         </div>
 
-        <div>
-          <h3 className="text-white font-bold mb-3">Tienda</h3>
-          <ul className="space-y-2">
-            <li><Link to="/categoria/todos" className="hover:text-white">Todos los productos</Link></li>
-            {categoryTree.slice(0, 5).map(c => (
-              <li key={c.id}><Link to={`/categoria/${c.slug}`} className="hover:text-white">{c.name}</Link></li>
-            ))}
-          </ul>
-        </div>
+        <Column title="Tienda">
+          <li><Link to="/categoria/todos" className={linkClass}>Todos los productos</Link></li>
+          {categoryTree.slice(0, 5).map(c => (
+            <li key={c.id}><Link to={`/categoria/${c.slug}`} className={linkClass}>{c.name}</Link></li>
+          ))}
+        </Column>
 
-        <div>
-          <h3 className="text-white font-bold mb-3">Ayuda</h3>
-          <ul className="space-y-2">
-            <li><Link to="/mis-pedidos" className="hover:text-white">Mis pedidos</Link></li>
-            <li><Link to="/envios-y-devoluciones" className="hover:text-white">Envíos y devoluciones</Link></li>
-            <li><Link to="/contacto" className="hover:text-white">Contacto</Link></li>
-            <li><Link to="/proveedores" className="hover:text-white">¿Eres profesional?</Link></li>
-          </ul>
-        </div>
+        <Column title="Ayuda">
+          <li><Link to="/mis-pedidos" className={linkClass}>Mis pedidos</Link></li>
+          <li><Link to="/envios-y-devoluciones" className={linkClass}>Envíos y devoluciones</Link></li>
+          <li><Link to="/contacto" className={linkClass}>Contacto</Link></li>
+          <li><Link to="/proveedores" className={linkClass}>¿Eres profesional?</Link></li>
+        </Column>
 
-        <div>
-          <h3 className="text-white font-bold mb-3">Legal</h3>
-          <ul className="space-y-2">
-            <li><Link to="/terminos-y-condiciones" className="hover:text-white">Términos y condiciones</Link></li>
-            <li><Link to="/aviso-de-privacidad" className="hover:text-white">Aviso de privacidad</Link></li>
-          </ul>
+        <div className="col-span-2 md:col-span-1">
+          <Column title="Legal">
+            <li><Link to="/terminos-y-condiciones" className={linkClass}>Términos y condiciones</Link></li>
+            <li><Link to="/aviso-de-privacidad" className={linkClass}>Aviso de privacidad</Link></li>
+          </Column>
           {(info.email || info.horario) && (
-            <div className="mt-5 text-xs text-white/60 space-y-1">
-              {info.email && <p><a href={`mailto:${info.email}`} className="hover:text-white">{info.email}</a></p>}
+            <div className="mt-4 text-sm space-y-1">
+              {info.email && <p><a href={`mailto:${info.email}`} className={`${linkClass} [overflow-wrap:anywhere]`}>{info.email}</a></p>}
               {info.horario && <p>{info.horario}</p>}
             </div>
           )}
         </div>
       </div>
-      <div className="border-t border-white/10">
-        <div className="container-belia py-4 flex flex-col sm:flex-row justify-between gap-2 text-[11px] text-white/50">
+      <div className="border-t border-white/15">
+        <div className="container-belia py-5 flex flex-col sm:flex-row justify-between gap-3 text-xs">
           <p>© {year} {info.razon_social || info.nombre_comercial}. Todos los derechos reservados.</p>
-          <p className="flex items-center gap-1">
-            <span className="material-symbols-outlined text-[14px]">lock</span>
+          <p className="flex items-center gap-1.5">
+            <Icon name="lock" className="text-[16px]" />
             Pagos seguros con Stripe
           </p>
         </div>

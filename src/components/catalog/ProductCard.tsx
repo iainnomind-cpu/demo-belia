@@ -1,29 +1,30 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useCartStore } from '../../store/cartStore';
 import type { Product } from '../../types/database';
-import { getFinalPrice } from '../../lib/pricing';
+import { formatPrice, getFinalPrice } from '../../lib/pricing';
+import { Icon } from '../ui/Icon';
 import { ProductImage } from './ProductImage';
+import { catalogGridClass } from './productGrid';
+
+export type CardLayout = 'grid' | 'list';
 
 interface ProductCardProps {
   product: Product;
   supplierPrice?: number | null; // Passed EXPLICITLY only if user is an approved supplier
+  layout?: CardLayout;
 }
 
-const formatPrice = (price: number) =>
-  new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(price);
-
 /**
- * ProductCard — Premium Double-Bezel product card.
- * - Hover: image scale + soft shadow lift
- * - Quick add to cart with spring feedback
+ * ProductCard — photo, brand, name, price and "Agregar".
+ * - layout: 'grid' (default) or 'list' (one per row, on the catalog's list view)
  * - Pricing: promo price with strikethrough, supplier price override
  * - NEVER accesses price_proveedor directly from Product type
  */
-export function ProductCard({ product, supplierPrice }: ProductCardProps) {
+export function ProductCard({ product, supplierPrice, layout = 'grid' }: ProductCardProps) {
   const { addToCart } = useCartStore();
   const [added, setAdded] = useState(false);
+  const isList = layout === 'list';
 
   const isOutOfStock = product.stock <= 0;
 
@@ -44,123 +45,91 @@ export function ProductCard({ product, supplierPrice }: ProductCardProps) {
   };
 
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: [0.22, 0.61, 0.36, 1] }}
-      className="group relative flex flex-col bg-white rounded-2xl border border-divider overflow-hidden h-full transition-all duration-350 hover:shadow-card-hover hover:-translate-y-1"
-      style={{ willChange: 'transform' }}
-    >
-      {/* ─── Image area ─────────────────────────────── */}
-      <Link
-        to={`/producto/${product.id}`}
-        className="block relative bg-belia-cream overflow-hidden"
-        style={{ aspectRatio: '1 / 1' }}
-      >
+    <article className={`group relative flex h-full ${isList ? 'items-center gap-4 md:gap-6 py-4 border-b border-divider' : 'flex-col'}`}>
+      <div className={`relative overflow-hidden rounded-xl bg-belia-cream ${isList ? 'w-24 h-24 md:w-28 md:h-28 flex-shrink-0' : 'aspect-square'}`}>
         <ProductImage
           src={product.image_url}
-          alt={product.name}
+          alt=""
           width={384}
-          className="w-full h-full object-contain p-4 transition-transform duration-600 group-hover:scale-[1.06] mix-blend-multiply"
-          style={{ transitionTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)' }}
+          className={`w-full h-full object-contain mix-blend-multiply transition-transform duration-500 ease-spring group-hover:scale-[1.04] ${isList ? 'p-2' : 'p-4 md:p-6'}`}
           loading="lazy"
         />
 
-        {/* Gradient overlay on hover */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/8 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-350" />
-
-        {/* Quick View pill on hover */}
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0 pointer-events-none">
-          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/95 text-[11px] font-bold text-belia-charcoal shadow-belia-sm whitespace-nowrap">
-            <span className="material-symbols-outlined text-[13px]">visibility</span>
-            Vista rápida
-          </span>
-        </div>
-      </Link>
-
-      {/* ─── Badges (top-left stack) ─────────────────── */}
-      <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1.5">
-        {product.featured_label && (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-belia-red text-white shadow-belia-sm">
-            {product.featured_label}
-          </span>
-        )}
-        {discountPct && (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-belia-pink text-white shadow-belia-sm">
-            -{discountPct}%
-          </span>
-        )}
-        {isSupplierPrice && (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-tertiary text-white">
-            Precio especial
-          </span>
-        )}
-        {isOutOfStock && (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-belia-charcoal text-white">
-            Agotado
-          </span>
-        )}
-      </div>
-
-      {/* ─── Content area ────────────────────────────── */}
-      <div className="flex flex-col flex-1 p-4">
-        {/* Brand */}
-        {product.brand && (
-          <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-belia-gray mb-1 block">
-            {product.brand}
-          </span>
-        )}
-
-        {/* Name */}
-        <Link to={`/producto/${product.id}`} className="block flex-1 mb-3">
-          <h3 className="text-sm font-semibold text-belia-charcoal leading-snug line-clamp-2 group-hover:text-belia-red transition-colors duration-200">
-            {product.name}
-          </h3>
-        </Link>
-
-        {/* Price + Add to cart */}
-        <div className="flex items-end justify-between gap-2 mt-auto">
-          <div className="flex flex-col">
-            {originalPrice && (
-              <span className="text-[11px] text-text-meta line-through leading-none mb-0.5">
-                {formatPrice(originalPrice)}
-              </span>
-            )}
-            <span className={`font-bold leading-none ${originalPrice ? 'text-belia-red text-base' : 'text-belia-charcoal text-base'}`}>
-              {formatPrice(displayPrice)}
-            </span>
+        {!isList && (
+          <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1.5">
+            {isOutOfStock && <span className="badge bg-white text-text-secondary border border-divider">Agotado</span>}
+            {!!discountPct && <span className="badge bg-belia-red-600 text-white">-{discountPct}%</span>}
+            {isSupplierPrice && <span className="badge bg-tertiary text-white">Precio especial</span>}
+            {product.featured_label && <span className="badge bg-belia-charcoal text-white">{product.featured_label}</span>}
           </div>
-
-          {/* Add to cart button — spring feedback */}
-          <motion.button
-            whileTap={{ scale: 0.88 }}
-            onClick={handleAddToCart}
-            disabled={isOutOfStock}
-            aria-label={isOutOfStock ? 'Sin stock' : 'Agregar al carrito'}
-            className={`relative flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-all duration-250 ${
-              isOutOfStock
-                ? 'bg-divider text-text-meta cursor-not-allowed'
-                : added
-                  ? 'bg-success-green text-white shadow-belia-sm'
-                  : 'bg-belia-blush text-belia-red hover:bg-belia-red hover:text-white shadow-belia-sm hover:shadow-belia-md'
-            }`}
-            style={{ transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }}
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={added ? 'check' : 'cart'}
-                initial={{ scale: 0.5, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.5, opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="material-symbols-outlined text-[17px]"
-              >
-                {isOutOfStock ? 'block' : added ? 'check' : 'add_shopping_cart'}
-              </motion.span>
-            </AnimatePresence>
-          </motion.button>
-        </div>
+        )}
       </div>
-    </motion.article>
+
+      <div className={`flex flex-1 min-w-0 ${isList ? 'flex-col sm:flex-row sm:items-center gap-3 sm:gap-6' : 'flex-col pt-3'}`}>
+        <div className="flex-1 min-w-0">
+          {product.brand && <p className="text-xs font-semibold tracking-wide text-text-meta mb-1 truncate">{product.brand}</p>}
+          <h3 className="text-sm font-medium leading-snug tracking-normal text-belia-charcoal">
+            {/* after: the whole card opens the product, with a single link for the keyboard */}
+            <Link
+              to={`/producto/${product.id}`}
+              className="after:absolute after:inset-0 after:rounded-xl line-clamp-3 group-hover:text-belia-red-700 transition-colors focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-belia-red-700"
+            >
+              {product.name}
+            </Link>
+          </h3>
+        </div>
+
+        <div className={`flex flex-wrap items-baseline gap-x-2 ${isList ? 'sm:w-32 sm:justify-end' : 'mt-2'}`}>
+          <p className={`font-bold tabular-nums ${originalPrice ? 'text-belia-red-700' : 'text-belia-charcoal'}`}>
+            {originalPrice && <span className="sr-only">Precio de oferta: </span>}
+            {formatPrice(displayPrice)}
+          </p>
+          {originalPrice && (
+            <p className="text-sm text-text-meta line-through tabular-nums">
+              <span className="sr-only">Precio anterior: </span>
+              {formatPrice(originalPrice)}
+            </p>
+          )}
+          {isList && isSupplierPrice && <span className="badge bg-tertiary text-white">Precio especial</span>}
+        </div>
+
+        <button
+          onClick={handleAddToCart}
+          disabled={isOutOfStock}
+          aria-label={isOutOfStock ? `Sin stock: ${product.name}` : `Agregar al carrito: ${product.name}`}
+          className={`relative z-10 ${isList ? 'sm:w-36 self-start sm:self-auto' : 'w-full mt-3'} ${
+            added ? 'btn bg-success-green text-white border border-success-green' : 'btn-secondary hover:!bg-belia-red-600 hover:!border-belia-red-600 hover:!text-white disabled:!bg-surface-container-low disabled:!text-text-meta disabled:!border-divider'
+          }`}
+        >
+          {!isOutOfStock && <Icon name={added ? 'check' : 'add_shopping_cart'} className="text-[18px]" />}
+          {isOutOfStock ? 'Sin stock' : added ? 'Agregado' : 'Agregar'}
+        </button>
+      </div>
+    </article>
+  );
+}
+
+/** Same size as the real cards, so nothing moves when they arrive */
+export function ProductSkeletons({ count, layout = 'grid', gridClass = catalogGridClass }: { count: number; layout?: CardLayout; gridClass?: string }) {
+  return (
+    <div role="status" aria-label="Cargando productos" className={layout === 'grid' ? gridClass : 'border-t border-divider'}>
+      {Array.from({ length: count }).map((_, i) => layout === 'grid' ? (
+        <div key={i} className="animate-pulse">
+          <div className="aspect-square rounded-xl bg-belia-cream" />
+          <div className="h-3 w-1/3 rounded bg-surface-container mt-4" />
+          <div className="h-4 w-5/6 rounded bg-surface-container mt-2" />
+          <div className="h-4 w-1/4 rounded bg-surface-container mt-3" />
+          <div className="h-11 rounded-lg bg-surface-container-low mt-4" />
+        </div>
+      ) : (
+        <div key={i} className="flex items-center gap-4 md:gap-6 py-4 border-b border-divider animate-pulse">
+          <div className="w-24 h-24 md:w-28 md:h-28 rounded-xl bg-belia-cream" />
+          <div className="flex-1">
+            <div className="h-3 w-24 rounded bg-surface-container" />
+            <div className="h-4 w-2/3 rounded bg-surface-container mt-2" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

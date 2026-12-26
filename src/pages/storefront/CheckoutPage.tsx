@@ -5,9 +5,12 @@ import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-
 import { useAuth } from '../../hooks/useAuth';
 import { useCartStore } from '../../store/cartStore';
 import { supabase } from '../../lib/supabase';
-import { cartItemPrice } from '../../lib/pricing';
+import { cartItemPrice, formatPrice } from '../../lib/pricing';
 import { ProductImage } from '../../components/catalog/ProductImage';
 import { usePageTitle } from '../../hooks/usePageTitle';
+import { Alert, EmptyState, PageLoading, Spinner } from '../../components/ui/Feedback';
+import { Field } from '../../components/ui/Field';
+import { Icon } from '../../components/ui/Icon';
 
 // Inicializar Stripe con la llave pública
 const STRIPE_PUBLIC_KEY = import.meta.env.VITE_STRIPE_PUBLIC_KEY as string | undefined;
@@ -48,9 +51,6 @@ function CheckoutForm({
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-
-  const formatPrice = (price: number) =>
-    new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(price);
 
   const handlePayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,108 +151,81 @@ function CheckoutForm({
   // From the amounts the server calculated (and will charge), so Subtotal + Envío = Total
   const subtotal = Math.round((totalAmount - shippingCost) * 100) / 100;
 
+  // Two cells of the page's grid: the payment goes under the address and the summary beside both
   return (
-    <div className="flex flex-col lg:flex-row gap-8">
-      {/* Checkout Form */}
-      <div className="flex-1">
-        <div className="bg-white rounded-xl border border-divider p-8 shadow-sm">
-          <h1 className="font-headline-lg text-3xl font-bold text-text-primary mb-8">Checkout</h1>
+    <>
+      <section className="card p-5 sm:p-7 lg:col-start-1">
+        <h2 className="text-title-sm font-bold text-belia-charcoal mb-5">Método de Pago</h2>
+        <form id="checkout-form" onSubmit={handlePayment}>
+          <PaymentElement />
+        </form>
+      </section>
 
-          {error && (
-            <div className="bg-error/10 border border-error text-error p-4 rounded-lg mb-6 flex items-start gap-3">
-              <span className="material-symbols-outlined">error</span>
-              <p className="text-sm font-medium">{error}</p>
-            </div>
-          )}
+      <section className="card p-5 sm:p-7 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-[150px]">
+        <h2 className="text-title-sm font-bold text-belia-charcoal mb-5">Resumen de Orden</h2>
 
-          <form id="checkout-form" onSubmit={handlePayment}>
-            <h3 className="font-headline-sm font-bold text-lg text-text-primary mb-4 pb-2 border-b border-divider">
-              Método de Pago
-            </h3>
-
-            <div className="bg-surface-dim rounded-lg p-6 mb-8 border border-divider">
-              <PaymentElement />
-            </div>
-          </form>
-        </div>
-      </div>
-
-      {/* Order Summary Sidebar */}
-      <div className="w-full lg:w-[400px]">
-        <div className="bg-white rounded-xl border border-divider p-6 sticky top-24 shadow-sm">
-          <h3 className="font-headline-sm font-bold text-xl text-text-primary mb-6">Resumen de Orden</h3>
-
-          <div className="space-y-4 mb-6 max-h-[40vh] overflow-y-auto pr-2">
-            {items.map(item => {
-              const currentPrice = cartItemPrice(item);
-              return (
-                <div key={item.product_id} className="flex gap-4 items-start">
-                  <ProductImage src={item.image_url} alt={item.name} width={384} className="w-16 h-16 object-contain bg-surface-dim rounded border border-divider" />
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-text-primary line-clamp-2">{item.name}</p>
-                    <div className="flex justify-between mt-1">
-                      <span className="text-sm text-text-secondary">Cant: {item.quantity}</span>
-                      <span className="text-sm font-bold text-text-primary">{formatPrice(currentPrice * item.quantity)}</span>
-                    </div>
-                  </div>
+        <ul className="space-y-4 max-h-[40vh] overflow-y-auto pr-1">
+          {items.map(item => (
+            <li key={item.product_id} className="flex gap-4 items-center">
+              <span className="w-16 h-16 flex-shrink-0 bg-belia-cream rounded-lg p-1.5">
+                <ProductImage src={item.image_url} alt="" width={384} className="w-full h-full object-contain mix-blend-multiply" />
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-belia-charcoal leading-snug line-clamp-2">{item.name}</p>
+                <div className="flex justify-between gap-3 mt-1 text-sm">
+                  <span className="text-text-meta">Cant: {item.quantity}</span>
+                  <span className="font-bold tabular-nums text-belia-charcoal">{formatPrice(cartItemPrice(item) * item.quantity)}</span>
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            </li>
+          ))}
+        </ul>
 
-          <div className="border-t border-divider pt-4 mb-6">
-            <div className="flex justify-between mb-2">
-              <span className="text-text-secondary">Subtotal</span>
-              <span className="font-medium text-text-primary">{formatPrice(subtotal)}</span>
-            </div>
-            <div className="flex justify-between mb-2">
-              <span className="text-text-secondary">Envío</span>
-              <span className="font-medium text-text-primary">{shippingCost === 0 ? <span className="text-success-green">Gratis</span> : formatPrice(shippingCost)}</span>
-            </div>
-            <div className="flex justify-between border-t border-divider pt-4 mt-4">
-              <span className="font-bold text-lg text-text-primary">Total</span>
-              <span className="font-bold text-xl text-belia-red">{formatPrice(totalAmount)}</span>
-            </div>
+        <div className="border-t border-divider mt-5 pt-4 space-y-2 tabular-nums">
+          <div className="flex justify-between text-sm text-text-secondary">
+            <span>Subtotal</span>
+            <span>{formatPrice(subtotal)}</span>
           </div>
-
-          <label className="flex items-start gap-2 text-xs text-text-secondary mb-4 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={acceptedTerms}
-              onChange={e => setAcceptedTerms(e.target.checked)}
-              className="mt-0.5 rounded border-gray-300 text-belia-red focus:ring-belia-red"
-            />
-            <span>
-              Acepto los <Link to="/terminos-y-condiciones" target="_blank" className="text-belia-red font-semibold hover:underline">términos y condiciones</Link>,
-              la <Link to="/envios-y-devoluciones" target="_blank" className="text-belia-red font-semibold hover:underline">política de envíos y devoluciones</Link> y
-              el <Link to="/aviso-de-privacidad" target="_blank" className="text-belia-red font-semibold hover:underline">aviso de privacidad</Link>.
-            </span>
-          </label>
-          <button
-            form="checkout-form"
-            type="submit"
-            disabled={!stripe || isProcessing}
-            className="w-full bg-belia-red text-white py-4 rounded-xl font-bold hover:bg-belia-red-deep transition-colors shadow-md disabled:bg-gray-400 flex items-center justify-center gap-2"
-          >
-            {isProcessing ? (
-              <>
-                <div className="animate-spin h-5 w-5 border-t-2 border-white rounded-full"></div>
-                Procesando...
-              </>
-            ) : (
-              <>
-                <span className="material-symbols-outlined text-[20px]">lock</span>
-                Pagar {formatPrice(totalAmount)}
-              </>
-            )}
-          </button>
-          <p className="text-xs text-center text-text-meta mt-4 flex items-center justify-center gap-1">
-            <span className="material-symbols-outlined text-[14px]">shield</span>
-            Pago seguro procesado por Stripe
-          </p>
+          <div className="flex justify-between text-sm text-text-secondary">
+            <span>Envío</span>
+            <span>{shippingCost === 0 ? <span className="text-success-green font-semibold">Gratis</span> : formatPrice(shippingCost)}</span>
+          </div>
+          <div className="flex justify-between items-baseline pt-2 font-bold text-belia-charcoal">
+            <span className="text-lg">Total</span>
+            <span className="text-title">{formatPrice(totalAmount)}</span>
+          </div>
         </div>
-      </div>
-    </div>
+
+        <label className="flex items-start gap-3 text-sm leading-relaxed text-text-secondary mt-5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={acceptedTerms}
+            onChange={e => setAcceptedTerms(e.target.checked)}
+            className="check mt-0.5"
+          />
+          <span>
+            Acepto los <Link to="/terminos-y-condiciones" target="_blank" className="link">términos y condiciones</Link>,
+            la <Link to="/envios-y-devoluciones" target="_blank" className="link">política de envíos y devoluciones</Link> y
+            el <Link to="/aviso-de-privacidad" target="_blank" className="link">aviso de privacidad</Link>.
+          </span>
+        </label>
+
+        {/* Next to the button: on a phone, an error at the top of the page would not be seen */}
+        {error && <Alert className="mt-5">{error}</Alert>}
+
+        <button form="checkout-form" type="submit" disabled={!stripe || isProcessing} className="btn-primary btn-lg w-full mt-5">
+          {isProcessing ? (
+            <><Spinner />Procesando...</>
+          ) : (
+            <><Icon name="lock" />Pagar {formatPrice(totalAmount)}</>
+          )}
+        </button>
+        <p className="text-xs text-text-meta mt-3 flex items-center justify-center gap-1.5">
+          <Icon name="shield" className="text-[16px]" />
+          Pago seguro procesado por Stripe
+        </p>
+      </section>
+    </>
   );
 }
 
@@ -365,109 +338,70 @@ export function CheckoutPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, cartKey]);
 
-  if (loading) {
-    return <div className="min-h-screen flex justify-center items-center"><div className="animate-spin h-10 w-10 border-t-4 border-belia-red rounded-full"></div></div>;
-  }
+  if (loading) return <PageLoading />;
 
   if (!user) {
     return <Navigate to="/login" replace state={{ from: '/checkout' }} />;
   }
 
   if (returnedPaymentIntent) {
+    if (!finalizeError) return <PageLoading label="Confirmando tu pedido..." />;
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 text-center">
-        {finalizeError ? (
-          <div className="bg-error/10 border border-error text-error p-6 rounded-xl max-w-lg">
-            <p className="font-medium">{finalizeError}</p>
-            <Link to="/checkout" className="inline-block mt-4 text-belia-red font-bold hover:underline">Volver al checkout</Link>
-          </div>
-        ) : (
-          <>
-            <div className="animate-spin h-10 w-10 border-t-4 border-belia-red rounded-full mb-4"></div>
-            <p className="text-text-secondary font-medium">Confirmando tu pedido...</p>
-          </>
-        )}
+      <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 py-12">
+        <Alert className="max-w-lg">
+          <p className="font-medium break-words">{finalizeError}</p>
+          <Link to="/checkout" className="link inline-block mt-3">Volver al checkout</Link>
+        </Alert>
       </div>
     );
   }
 
   if (items.length === 0) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center bg-surface-bright">
-        <span className="material-symbols-outlined text-6xl text-text-meta opacity-50 mb-4">shopping_cart</span>
-        <h2 className="text-2xl font-bold text-text-primary mb-4">Tu carrito está vacío</h2>
-        <Link to="/" className="bg-belia-red text-white px-6 py-2 rounded-lg font-bold hover:bg-belia-red-deep">
-          Continuar comprando
-        </Link>
-      </div>
+      <EmptyState icon="shopping_bag" title="Tu carrito está vacío">
+        <Link to="/" className="btn-primary">Continuar comprando</Link>
+      </EmptyState>
     );
   }
 
+  const address = (key: keyof ShippingAddress) => ({
+    value: shippingAddress[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setShippingAddress({ ...shippingAddress, [key]: e.target.value }),
+  });
+
   return (
-    <div className="min-h-screen bg-surface-bright py-12">
-      <div className="max-w-7xl mx-auto px-margin">
+    <div className="bg-belia-cream">
+      <div className="container-belia py-8 md:py-12 min-h-[60vh]">
+        <h1 className="text-title-lg font-bold text-belia-charcoal mb-6 md:mb-8">Checkout</h1>
 
         {fetchError && (
-          <div className="bg-error/10 border border-error text-error p-6 rounded-xl mb-8">
-            <h3 className="font-bold text-lg mb-2 flex items-center gap-2">
-              <span className="material-symbols-outlined">warning</span>
-              No se pudo inicializar el pago
-            </h3>
+          <Alert title="No se pudo inicializar el pago">
             <p>{fetchError}</p>
-            <Link to="/" className="inline-block mt-4 text-belia-red font-bold hover:underline">
+            <Link to="/" className="link inline-block mt-2">
               Volver al carrito para modificar productos
             </Link>
-          </div>
+          </Alert>
         )}
 
-        {/* Shipping Address Form (Solo vista si ya cargó el form de stripe, o podemos pedirlo antes) */}
-        {!clientSecret && !fetchError && (
-           <div className="flex justify-center items-center py-20">
-             <div className="animate-spin h-10 w-10 border-t-4 border-belia-red rounded-full"></div>
-             <span className="ml-4 text-text-secondary font-medium">Preparando pago seguro...</span>
-           </div>
-        )}
+        {!clientSecret && !fetchError && <PageLoading label="Preparando pago seguro..." className="min-h-[40vh]" />}
 
         {clientSecret && (
-          <>
-            <div className="bg-white rounded-xl border border-divider p-8 shadow-sm mb-8 lg:w-[calc(100%-432px)]">
-              <h3 className="font-headline-sm font-bold text-lg text-text-primary mb-4 pb-2 border-b border-divider">
-                Dirección de Envío
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-text-secondary mb-1">Nombre de quien recibe</label>
-                  <input type="text" required autoComplete="name" value={shippingAddress.name} onChange={e => setShippingAddress({...shippingAddress, name: e.target.value})} className="w-full border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-text-secondary mb-1">Teléfono</label>
-                  <input type="tel" required autoComplete="tel" placeholder="10 dígitos" value={shippingAddress.phone} onChange={e => setShippingAddress({...shippingAddress, phone: e.target.value})} className="w-full border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red" />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-text-secondary mb-1">Calle y número</label>
-                  <input type="text" required value={shippingAddress.street} onChange={e => setShippingAddress({...shippingAddress, street: e.target.value})} className="w-full border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-text-secondary mb-1">Ciudad</label>
-                  <input type="text" required value={shippingAddress.city} onChange={e => setShippingAddress({...shippingAddress, city: e.target.value})} className="w-full border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-text-secondary mb-1">Estado</label>
-                  <input type="text" required value={shippingAddress.state} onChange={e => setShippingAddress({...shippingAddress, state: e.target.value})} className="w-full border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-text-secondary mb-1">Código Postal</label>
-                  <input type="text" required value={shippingAddress.zip} onChange={e => setShippingAddress({...shippingAddress, zip: e.target.value})} className="w-full border-gray-300 rounded-lg focus:ring-belia-red focus:border-belia-red" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-text-secondary mb-1">País</label>
-                  <input type="text" disabled value="México" className="w-full bg-gray-50 border-gray-300 rounded-lg text-text-meta" />
-                </div>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr] lg:gap-x-8 items-start">
+            <section className="card p-5 sm:p-7 lg:col-start-1">
+              <h2 className="text-title-sm font-bold text-belia-charcoal mb-5">Dirección de Envío</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <Field label="Nombre de quien recibe" type="text" required autoComplete="name" {...address('name')} />
+                <Field label="Teléfono" type="tel" required autoComplete="tel" placeholder="10 dígitos" {...address('phone')} />
+                <Field label="Calle y número" type="text" required autoComplete="street-address" wrapperClassName="sm:col-span-2" {...address('street')} />
+                <Field label="Ciudad" type="text" required autoComplete="address-level2" {...address('city')} />
+                <Field label="Estado" type="text" required autoComplete="address-level1" {...address('state')} />
+                <Field label="Código Postal" type="text" required autoComplete="postal-code" inputMode="numeric" {...address('zip')} />
+                <Field label="País" type="text" disabled value="México" />
               </div>
-            </div>
+            </section>
 
             {/* key: Stripe cannot change the payment of a form that is already mounted */}
-            <Elements key={clientSecret} options={{ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#E31B23' } } }} stripe={stripePromise}>
+            <Elements key={clientSecret} options={{ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#D9302A', colorText: '#1A1A1A', colorDanger: '#BA1A1A', borderRadius: '10px' } } }} stripe={stripePromise}>
               <CheckoutForm
                 clientSecret={clientSecret}
                 shippingAddress={shippingAddress}
@@ -475,7 +409,7 @@ export function CheckoutPage() {
                 shippingCost={shippingCost}
               />
             </Elements>
-          </>
+          </div>
         )}
       </div>
     </div>

@@ -2,27 +2,25 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useBusinessInfo, useShippingSettings, whatsappUrl } from '../../hooks/useSiteContent';
 import { usePageTitle } from '../../hooks/usePageTitle';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
+import { WhatsAppIcon } from '../../components/ui/BrandIcons';
+import { Icon } from '../../components/ui/Icon';
 
 const formatPesos = (amount: number) => `$${amount.toLocaleString('es-MX')} MXN`;
 const LAST_UPDATE = 'octubre de 2026';
 const PRIVACY_UPDATE = 'diciembre de 2026';
 
-function LegalLayout({ title, updated = LAST_UPDATE, children }: { title: string; updated?: string; children: ReactNode }) {
+function LegalLayout({ title, updated = LAST_UPDATE, children }: { title: string; /** null: not a legal text, no date */ updated?: string | null; children: ReactNode }) {
   usePageTitle(title);
   return (
-    <div className="bg-belia-cream min-h-screen py-10 md:py-16">
-      <div className="container-belia max-w-3xl">
-        <nav className="text-xs text-text-meta mb-4">
-          <Link to="/" className="hover:text-belia-red">Inicio</Link> <span className="mx-1">›</span> {title}
-        </nav>
-        <article className="bg-white rounded-3xl border border-divider p-6 md:p-10">
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-belia-charcoal mb-2">{title}</h1>
-          <p className="text-xs text-text-meta mb-8">Última actualización: {updated}</p>
-          <div className="legal-content space-y-4 text-sm leading-relaxed text-text-secondary [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-belia-charcoal [&_h2]:pt-4 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_strong]:text-belia-charcoal">
-            {children}
-          </div>
-        </article>
-      </div>
+    <div className="container-belia pt-5 pb-14 md:pb-20">
+      <Breadcrumb items={[{ label: 'Inicio', to: '/' }, { label: title }]} />
+      <article className="max-w-[46rem] mx-auto mt-6 md:mt-10">
+        <h1 className="text-title-lg font-bold text-belia-charcoal">{title}</h1>
+        {updated && <p className="text-sm text-text-meta mt-2">Última actualización: {updated}</p>}
+        <hr className="border-divider my-6" />
+        <div className="prose-belia">{children}</div>
+      </article>
     </div>
   );
 }
@@ -37,10 +35,10 @@ function ContactLine() {
   const { info } = useOwner();
   return (
     <>
-      {info.email && <>al correo <a href={`mailto:${info.email}`} className="text-belia-red font-semibold">{info.email}</a></>}
+      {info.email && <>al correo <a href={`mailto:${info.email}`} className="link">{info.email}</a></>}
       {info.email && info.whatsapp && ' o '}
-      {info.whatsapp && <>por <a href={whatsappUrl(info.whatsapp)} target="_blank" rel="noopener noreferrer" className="text-belia-red font-semibold">WhatsApp</a></>}
-      {!info.email && !info.whatsapp && <Link to="/contacto" className="text-belia-red font-semibold">a través de nuestra página de contacto</Link>}
+      {info.whatsapp && <>por <a href={whatsappUrl(info.whatsapp)} target="_blank" rel="noopener noreferrer" className="link">WhatsApp</a></>}
+      {!info.email && !info.whatsapp && <Link to="/contacto" className="link">a través de nuestra página de contacto</Link>}
     </>
   );
 }
@@ -73,12 +71,12 @@ export function TermsPage() {
 
       <h2>3. Envíos</h2>
       <p>
-        Las condiciones de envío se describen en nuestra <Link to="/envios-y-devoluciones" className="text-belia-red font-semibold">política de envíos y devoluciones</Link>.
+        Las condiciones de envío se describen en nuestra <Link to="/envios-y-devoluciones" className="link">política de envíos y devoluciones</Link>.
       </p>
 
       <h2>4. Devoluciones y garantías</h2>
       <p>
-        Puedes solicitar cambios o devoluciones conforme a nuestra <Link to="/envios-y-devoluciones" className="text-belia-red font-semibold">política de envíos y devoluciones</Link>,
+        Puedes solicitar cambios o devoluciones conforme a nuestra <Link to="/envios-y-devoluciones" className="link">política de envíos y devoluciones</Link>,
         sin perjuicio de los derechos que te otorga la Ley Federal de Protección al Consumidor.
       </p>
 
@@ -90,7 +88,7 @@ export function TermsPage() {
 
       <h2>6. Datos personales</h2>
       <p>
-        El tratamiento de tus datos se rige por nuestro <Link to="/aviso-de-privacidad" className="text-belia-red font-semibold">aviso de privacidad</Link>.
+        El tratamiento de tus datos se rige por nuestro <Link to="/aviso-de-privacidad" className="link">aviso de privacidad</Link>.
       </p>
 
       <h2>7. Propiedad intelectual</h2>
@@ -162,7 +160,7 @@ export function PrivacyPage() {
       </p>
 
       <h2 id="eliminar-datos">Cómo eliminar tu cuenta y tus datos</h2>
-      <ol className="list-decimal pl-5 space-y-1">
+      <ol>
         <li>Escríbenos <ContactLine /> con el asunto “Eliminar mi cuenta”, desde el mismo correo de tu cuenta.</li>
         <li>Confirmaremos que la cuenta es tuya y la eliminaremos junto con tus datos personales, en un plazo máximo de 20 días hábiles.</li>
         <li>Te avisaremos cuando esté hecho. Solo conservaremos los datos de tus compras que la ley nos obligue a guardar.</li>
@@ -226,28 +224,30 @@ export function ShippingReturnsPage() {
 export function ContactPage() {
   const { info } = useOwner();
   const items = [
-    info.whatsapp && { icon: 'chat', label: 'WhatsApp', value: `+${info.whatsapp.replace(/\D/g, '')}`, href: whatsappUrl(info.whatsapp, 'Hola, tengo una pregunta') },
+    info.whatsapp && { icon: 'whatsapp', label: 'WhatsApp', value: `+${info.whatsapp.replace(/\D/g, '')}`, href: whatsappUrl(info.whatsapp, 'Hola, tengo una pregunta') },
     info.email && { icon: 'mail', label: 'Correo', value: info.email, href: `mailto:${info.email}` },
     info.telefono && { icon: 'call', label: 'Teléfono', value: info.telefono, href: `tel:${info.telefono.replace(/[^\d+]/g, '')}` },
     info.domicilio && { icon: 'location_on', label: 'Dirección', value: info.domicilio, href: `https://www.google.com/maps/search/${encodeURIComponent(info.domicilio)}` },
   ].filter(Boolean) as { icon: string; label: string; value: string; href: string }[];
 
   return (
-    <LegalLayout title="Contacto">
+    <LegalLayout title="Contacto" updated={null}>
       <p>¿Tienes dudas sobre un producto, tu pedido o quieres asesoría? Estamos para ayudarte.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 not-prose pt-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
         {items.map(item => (
           <a
             key={item.label}
             href={item.href}
             target={item.href.startsWith('http') ? '_blank' : undefined}
             rel="noopener noreferrer"
-            className="flex items-start gap-3 p-4 rounded-2xl border border-divider hover:border-belia-coral hover:bg-belia-blush transition-colors"
+            className="card flex items-start gap-4 p-5 hover:border-belia-red-700 transition-colors"
           >
-            <span className="material-symbols-outlined text-belia-red">{item.icon}</span>
-            <span>
-              <span className="block text-xs font-bold uppercase tracking-wider text-text-meta">{item.label}</span>
-              <span className="block text-sm font-semibold text-belia-charcoal break-words">{item.value}</span>
+            <span className="flex items-center justify-center w-10 h-10 rounded-full bg-belia-blush text-belia-red-600 flex-shrink-0">
+              {item.icon === 'whatsapp' ? <WhatsAppIcon /> : <Icon name={item.icon} />}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm text-text-meta">{item.label}</span>
+              <span className="block font-semibold text-belia-charcoal break-words">{item.value}</span>
             </span>
           </a>
         ))}
@@ -257,7 +257,7 @@ export function ContactPage() {
       )}
       <p>
         Si tu duda es sobre un pedido, incluye tu <strong>número de pedido</strong>; lo encuentras en{' '}
-        <Link to="/mis-pedidos" className="text-belia-red font-semibold">Mis pedidos</Link>.
+        <Link to="/mis-pedidos" className="link">Mis pedidos</Link>.
       </p>
     </LegalLayout>
   );

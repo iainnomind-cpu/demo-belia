@@ -3,29 +3,19 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { authErrorMessage } from '../../lib/authErrors';
 import { useAuth } from '../../hooks/useAuth';
+import { Alert, PageLoading } from '../../components/ui/Feedback';
+import { Field } from '../../components/ui/Field';
 
-const inputClass =
-  'w-full pl-10 pr-3 py-2.5 rounded-xl border border-divider focus:border-belia-red focus:ring-2 focus:ring-belia-red/20 outline-none text-sm transition-all';
-const buttonClass =
-  'w-full py-3 rounded-xl bg-belia-red text-white font-bold text-sm hover:bg-[#D9302A] transition-colors shadow-belia-sm disabled:opacity-50';
+const buttonClass = 'btn-primary w-full min-h-[48px]';
 
 function Card({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
     <div className="min-h-[70vh] bg-belia-cream flex items-center justify-center py-12 px-4">
-      <div className="max-w-md w-full bg-white p-8 rounded-2xl shadow-lg border border-divider">
-        <h1 className="text-2xl font-bold text-text-primary mb-1">{title}</h1>
+      <div className="card rounded-2xl max-w-[440px] w-full p-6 sm:p-8">
+        <h1 className="text-title font-bold text-belia-charcoal mb-1">{title}</h1>
         <p className="text-sm text-text-secondary mb-6">{subtitle}</p>
         {children}
       </div>
-    </div>
-  );
-}
-
-function IconInput({ icon, ...props }: { icon: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <div className="relative">
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-text-meta text-[18px]">{icon}</span>
-      <input {...props} className={inputClass} />
     </div>
   );
 }
@@ -55,22 +45,19 @@ export function ForgotPasswordPage() {
     <Card title="Recuperar contraseña" subtitle="Te enviaremos un enlace para crear una nueva contraseña.">
       {sent ? (
         <div className="space-y-4">
-          <p className="text-sm text-text-primary bg-success-container rounded-xl p-4">
+          <Alert kind="success">
             Si <strong>{email}</strong> tiene una cuenta, recibirás un correo con el enlace en unos minutos. Revisa también tu carpeta de spam.
-          </p>
-          <Link to="/login" className="block text-center text-sm text-belia-red font-semibold hover:underline">Volver a iniciar sesión</Link>
+          </Alert>
+          <Link to="/login" className="btn-ghost w-full justify-center">Volver a iniciar sesión</Link>
         </div>
       ) : (
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          {error && <p className="text-sm text-error bg-error/10 rounded-xl p-3">{error}</p>}
-          <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1">Correo electrónico</label>
-            <IconInput icon="mail" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tucorreo@ejemplo.com" autoComplete="email" />
-          </div>
+          {error && <Alert>{error}</Alert>}
+          <Field label="Correo electrónico" icon="mail" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tucorreo@ejemplo.com" autoComplete="email" />
           <button type="submit" disabled={sending} className={buttonClass}>
             {sending ? 'Enviando…' : 'Enviar enlace'}
           </button>
-          <Link to="/login" className="block text-center text-sm text-text-meta hover:text-belia-red">Volver</Link>
+          <Link to="/login" className="btn-ghost w-full justify-center">Volver</Link>
         </form>
       )}
     </Card>
@@ -93,18 +80,12 @@ export function NewPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="animate-spin h-10 w-10 border-t-4 border-belia-red rounded-full" />
-      </div>
-    );
-  }
+  if (loading) return <PageLoading />;
 
   if (!user) {
     return (
       <Card title="Enlace no válido" subtitle="El enlace expiró o ya se usó.">
-        <Link to="/recuperar-contrasena" className={`${buttonClass} block text-center`}>Pedir un enlace nuevo</Link>
+        <Link to="/recuperar-contrasena" className={buttonClass}>Pedir un enlace nuevo</Link>
       </Card>
     );
   }
@@ -129,26 +110,17 @@ export function NewPasswordPage() {
     <Card title="Nueva contraseña" subtitle={`Cuenta: ${user.email}`}>
       {done ? (
         <div className="space-y-4">
-          <p className="text-sm text-text-primary bg-success-container rounded-xl p-4">Listo, tu contraseña se actualizó.</p>
+          <Alert kind="success">Listo, tu contraseña se actualizó.</Alert>
           <button onClick={() => navigate(user.role === 'admin' || user.adminNeedsPassword ? '/admin' : '/')} className={buttonClass}>Continuar</button>
         </div>
       ) : (
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          {error && <p className="text-sm text-error bg-error/10 rounded-xl p-3">{error}</p>}
+          {error && <Alert>{error}</Alert>}
           {askCurrent && (
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1">Contraseña actual</label>
-              <IconInput icon="lock" type="password" required value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
-            </div>
+            <Field label="Contraseña actual" icon="lock" type="password" required value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
           )}
-          <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1">Nueva contraseña</label>
-            <IconInput icon="lock" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1">Confirmar contraseña</label>
-            <IconInput icon="lock" type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
-          </div>
+          <Field label="Nueva contraseña" icon="lock" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+          <Field label="Confirmar contraseña" icon="lock" type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
           <button type="submit" disabled={saving} className={buttonClass}>
             {saving ? 'Guardando…' : 'Guardar contraseña'}
           </button>
