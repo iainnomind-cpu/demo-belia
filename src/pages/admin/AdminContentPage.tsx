@@ -210,7 +210,7 @@ export function AdminContentPage() {
           <Field label="Etiqueta superior" help="Texto pequeño sobre el título. Ej: «Envío gratis desde $1,500»">
             <input type="text" value={hero.badge ?? ''} onChange={e => setHero('badge', e.target.value)} className={inputClass} placeholder="Calidad Profesional para Todos" />
           </Field>
-          <Field label="Título" help="La última palabra se muestra con el degradado rojo de la marca.">
+          <Field label="Título" help="Mejor corto: con más de 45 letras se muestra en un tamaño menor.">
             <input type="text" value={hero.title ?? ''} onChange={e => setHero('title', e.target.value)} className={inputClass} placeholder="Tu belleza al máximo nivel" />
           </Field>
           <Field label="Subtítulo">
@@ -224,7 +224,7 @@ export function AdminContentPage() {
               <input type="text" value={hero.cta_url ?? ''} onChange={e => setHero('cta_url', e.target.value)} className={inputClass} placeholder="/categoria/todos" />
             </Field>
           </div>
-          <Field label="Imagen de fondo" help="Recomendado: horizontal, mínimo 1600 px de ancho.">
+          <Field label="Imagen de fondo" help="Se muestra en vertical, recortada al centro. Recomendado: 1000 × 1280 px, sin textos ni logotipos en la foto.">
             <ImageField value={hero.image_url ?? ''} onChange={url => setHero('image_url', url)} folder="banners" />
           </Field>
 

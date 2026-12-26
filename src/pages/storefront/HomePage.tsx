@@ -68,7 +68,7 @@ function ProductSection({ title, subtitle, linkText, children }: { title: string
 ═══════════════════════════════════════════════════════════════════ */
 export function HomePage() {
   const { user } = useAuth();
-  const { content: heroContent } = useSiteContent<HeroContent>('home_banner_main');
+  const { content: heroContent, loading: loadingHero } = useSiteContent<HeroContent>('home_banner_main');
   const { content: carousel } = useSiteContent<CarouselContent>('home_carousel');
   const business = useBusinessInfo();
   const pick = (key: keyof HeroContent) => heroContent?.[key]?.trim() || HERO_DEFAULTS[key];
@@ -120,45 +120,57 @@ export function HomePage() {
 
   return (
     <>
-      {/* ─── Hero: the photo is shown whole (2:1), because the ones uploaded in the admin carry text and logos ─── */}
-      <section className="lg:container-belia lg:pt-8 grid lg:grid-cols-[1fr_1.45fr] lg:gap-14 lg:items-center">
-        <figure className="lg:order-2">
-          <img
-            src={hero.image_url}
-            alt=""
-            width={1600}
-            height={800}
-            fetchPriority="high"
-            className="w-full aspect-[2/1] object-cover bg-belia-cream lg:rounded-2xl"
-          />
-          <figcaption className="hidden lg:block mt-4 text-sm text-text-secondary">
-            <strong className="font-semibold text-belia-charcoal">La elección de los expertos.</strong> Todo lo que tu salón necesita en un solo lugar.
-          </figcaption>
-        </figure>
+      {/* ─── Hero: the photo is a portrait crop near the centre, so the texts and logos that come
+             printed on the sides of supplier images stay out of the frame ─── */}
+      <section className="bg-belia-cream">
+        <div className="md:container-belia grid md:grid-cols-[minmax(0,1fr)_38%] lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_460px] md:gap-10 lg:gap-12 md:items-center">
+          <figure className="relative md:order-2">
+            <div className="relative overflow-hidden aspect-[5/4] md:aspect-[25/32] bg-surface-container">
+              {/* Waits for the photo chosen in the admin, so the default one does not flash first */}
+              {!loadingHero && (
+                <img
+                  src={hero.image_url}
+                  alt=""
+                  fetchPriority="high"
+                  className="absolute inset-x-0 top-1/2 -translate-y-1/2 w-full aspect-[25/32] object-cover object-[56%_50%]"
+                />
+              )}
+            </div>
+            <figcaption className="hidden xl:block absolute bottom-10 right-full mr-8 w-44 text-right text-sm leading-relaxed">
+              <span className="block font-semibold text-belia-charcoal text-balance">La elección de los expertos</span>
+              <span className="block mt-1 text-text-secondary">Todo lo que tu salón necesita en un solo lugar.</span>
+            </figcaption>
+          </figure>
 
-        <div className="px-4 sm:px-6 lg:px-0 pt-7 lg:py-4">
-          <p className="text-sm font-semibold text-belia-red-700 mb-3">{hero.badge}</p>
-          <h1 className="text-display font-extrabold text-belia-charcoal break-words">{hero.title}</h1>
-          <p className="mt-4 text-text-secondary leading-relaxed max-w-lg">{hero.subtitle}</p>
+          <div className="px-4 sm:px-6 md:px-0 py-9 md:py-10">
+            <p className="text-sm font-semibold text-belia-red-700">{hero.badge}</p>
+            <h1 className={`mt-4 ${hero.title.length > 45 ? 'text-display' : 'text-hero'} font-medium text-belia-charcoal break-words`}>{hero.title}</h1>
+            <p className="mt-5 lg:text-lg text-text-secondary leading-relaxed max-w-[30rem]">{hero.subtitle}</p>
 
-          <div className="mt-7 flex flex-col sm:flex-row flex-wrap gap-3">
-            <SmartLink to={hero.cta_url} className="btn-primary btn-lg">{hero.cta_text}</SmartLink>
-            {!user && <Link to="/proveedores" className="btn-secondary btn-lg">¿Eres profesional?</Link>}
+            <div className="mt-8 flex flex-col sm:flex-row flex-wrap sm:items-center gap-x-6 gap-y-2">
+              <SmartLink to={hero.cta_url} className="btn-primary btn-lg">{hero.cta_text}</SmartLink>
+              {!user && (
+                <Link to="/proveedores" className="btn-ghost">
+                  ¿Eres profesional?
+                  <Icon name="arrow_forward" className="text-[18px]" />
+                </Link>
+              )}
+            </div>
+
+            <dl className="mt-9 lg:mt-11 flex gap-9 lg:gap-12">
+              {STATS.map(({ num, label }) => (
+                <div key={label} className="flex flex-col-reverse">
+                  <dt className="text-sm text-text-meta">{label}</dt>
+                  <dd className="text-title font-medium tabular-nums text-belia-charcoal">{num}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-
-          <dl className="mt-8 flex gap-8">
-            {STATS.map(({ num, label }) => (
-              <div key={label} className="flex flex-col-reverse">
-                <dt className="text-sm text-text-meta">{label}</dt>
-                <dd className="text-title-sm font-bold text-belia-charcoal">{num}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
       </section>
 
       {/* ─── Trust signals ──────────────────────────────────── */}
-      <section aria-label="Por qué comprar en Belia" className="mt-10 lg:mt-12 border-y border-divider">
+      <section aria-label="Por qué comprar en Belia" className="border-b border-divider">
         <ul className="container-belia grid sm:grid-cols-3 py-3 sm:py-0 sm:divide-x divide-divider">
           {TRUST_SIGNALS.map(({ icon, text }) => (
             <li key={text} className="flex items-center sm:justify-center gap-3 py-2 sm:py-5 sm:px-4 text-sm font-medium text-belia-charcoal">

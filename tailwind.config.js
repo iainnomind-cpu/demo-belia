@@ -106,6 +106,7 @@ export default {
       // ─── Escala tipográfica (tamaño / interlineado) ─────────────────────
       // El texto más pequeño de la tienda es text-xs (12px).
       fontSize: {
+        "hero":     ["clamp(2.375rem, 1rem + 4.2vw, 4.75rem)", { lineHeight: "1.04", letterSpacing: "-0.035em" }],
         "display":  ["clamp(2rem, 1.35rem + 2.6vw, 3.25rem)", { lineHeight: "1.08", letterSpacing: "-0.03em" }],
         "title-lg": ["clamp(1.625rem, 1.4rem + 1vw, 2.125rem)", { lineHeight: "1.18", letterSpacing: "-0.022em" }],
         "title":    ["clamp(1.375rem, 1.25rem + 0.6vw, 1.75rem)", { lineHeight: "1.22", letterSpacing: "-0.018em" }],
