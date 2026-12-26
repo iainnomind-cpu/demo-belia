@@ -121,11 +121,11 @@ export function HomePage() {
   return (
     <>
       {/* ─── Hero: the photo is a portrait crop near the centre, so the texts and logos that come
-             printed on the sides of supplier images stay out of the frame ─── */}
-      <section className="bg-belia-cream">
-        <div className="md:container-belia grid md:grid-cols-[minmax(0,1fr)_38%] lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_460px] md:gap-10 lg:gap-12 md:items-center">
-          <figure className="relative md:order-2">
-            <div className="relative overflow-hidden aspect-[5/4] md:aspect-[25/32] bg-surface-container">
+             printed on the sides of supplier images stay out of the frame. It melts into the gradient ─── */}
+      <section className="hero">
+        <div className="md:container-belia grid md:grid-cols-[minmax(0,1fr)_38%] lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_450px] md:gap-10 lg:gap-12 md:items-center">
+          <figure className="relative md:order-2 md:self-end">
+            <div className="hero-photo relative overflow-hidden aspect-[5/4] md:aspect-[25/32]">
               {/* Waits for the photo chosen in the admin, so the default one does not flash first */}
               {!loadingHero && (
                 <img
@@ -136,9 +136,9 @@ export function HomePage() {
                 />
               )}
             </div>
-            <figcaption className="hidden xl:block absolute bottom-10 right-full mr-8 w-44 text-right text-sm leading-relaxed">
-              <span className="block font-semibold text-belia-charcoal text-balance">La elección de los expertos</span>
-              <span className="block mt-1 text-text-secondary">Todo lo que tu salón necesita en un solo lugar.</span>
+            <figcaption className="glass hidden lg:block absolute inset-x-5 bottom-6 rounded-xl px-5 py-4 text-sm leading-relaxed">
+              <span className="block text-base font-semibold text-belia-charcoal">La elección de los expertos</span>
+              <span className="block text-belia-charcoal">Todo lo que tu salón necesita en un solo lugar.</span>
             </figcaption>
           </figure>
 
@@ -160,7 +160,7 @@ export function HomePage() {
             <dl className="mt-9 lg:mt-11 flex gap-9 lg:gap-12">
               {STATS.map(({ num, label }) => (
                 <div key={label} className="flex flex-col-reverse">
-                  <dt className="text-sm text-text-meta">{label}</dt>
+                  <dt className="text-sm text-text-secondary">{label}</dt>
                   <dd className="text-title font-medium tabular-nums text-belia-charcoal">{num}</dd>
                 </div>
               ))}

@@ -224,7 +224,7 @@ export function AdminContentPage() {
               <input type="text" value={hero.cta_url ?? ''} onChange={e => setHero('cta_url', e.target.value)} className={inputClass} placeholder="/categoria/todos" />
             </Field>
           </div>
-          <Field label="Imagen de fondo" help="Se muestra en vertical, recortada al centro. Recomendado: 1000 × 1280 px, sin textos ni logotipos en la foto.">
+          <Field label="Imagen de fondo" help="Se muestra en vertical, recortada al centro. Recomendado: 1000 × 1280 px, con fondo blanco o gris claro y sin textos ni logotipos en la foto.">
             <ImageField value={hero.image_url ?? ''} onChange={url => setHero('image_url', url)} folder="banners" />
           </Field>
 

@@ -150,6 +150,39 @@
     @apply w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8;
   }
 
+  /* Portada del inicio: degradado de un solo tono con una luz detrás de la foto */
+  .hero {
+    isolation: isolate;
+    background:
+      radial-gradient(38rem 38rem at 74% 42%, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0) 70%),
+      linear-gradient(105deg, #FFF9F7 0%, #FFEDEB 45%, #FFD9D5 78%, #FFC6C1 100%);
+  }
+  /* Los bordes se desvanecen; "multiply" hace que un fondo claro de estudio desaparezca en el degradado.
+     La máscara va en la imagen: puesta en su contenedor aislaría la mezcla y se vería un rectángulo */
+  .hero-photo img {
+    mix-blend-mode: multiply;
+    filter: brightness(1.1);
+    -webkit-mask-image: linear-gradient(#000 62%, transparent 81%);
+    mask-image: linear-gradient(#000 62%, transparent 81%);
+  }
+  @media (min-width: 768px) {
+    .hero-photo img {
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 78%, transparent), linear-gradient(transparent, #000 6%);
+      mask-image: linear-gradient(to right, transparent, #000 18%, #000 78%, transparent), linear-gradient(transparent, #000 6%);
+      -webkit-mask-composite: source-in;
+      mask-composite: intersect;
+    }
+  }
+
+  /* Vidrio esmerilado: solo sobre fotos. El blanco es alto para que el texto siempre se lea */
+  .glass {
+    background: rgb(255 255 255 / 0.68);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
+    border: 1px solid rgb(255 255 255 / 0.7);
+    box-shadow: 0 12px 32px rgb(120 30 25 / 0.14);
+  }
+
   .section { @apply py-12 md:py-16; }
   .section-title { @apply text-title font-bold text-belia-charcoal; }
 
