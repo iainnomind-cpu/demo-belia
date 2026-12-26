@@ -12,7 +12,7 @@ interface ProductImageProps {
 }
 
 /**
- * Product photo: first the reduced copy kept by Vercel; if that fails, the original
+ * Product photo: first the reduced copy kept by the hosting; if that fails, the original
  * file (Dropbox); if that fails too, an icon instead of a broken image.
  */
 function Photo({ src, alt, width, className, style, loading }: ProductImageProps & { src: string }) {

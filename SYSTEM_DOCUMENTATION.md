@@ -870,6 +870,18 @@ import { motion, Variants } from 'framer-motion';
 - **Branch de deploy:** `main`
 - **Auto-deploy:** Sí, en cada push a `main`
 
+### Cloudflare Workers (alternativa sin costo mensual)
+
+El mismo código funciona en Vercel y en Cloudflare. En Cloudflare:
+
+- `wrangler.jsonc` — configuración: carpeta `dist/`, rutas de la SPA, caché y variables públicas (`SITE_URL`, Supabase).
+- `worker/index.js` — genera `/sitemap.xml` y reduce las fotos en `/_vercel/image` (misma dirección que en Vercel).
+- `public/_headers` y `public/_redirects` — encabezados de seguridad y redirecciones. Los encabezados deben coincidir con `vercel.json`.
+- **Build command:** `npm run build` · **Deploy command:** `npx wrangler deploy`
+- **Variable de compilación:** `VITE_STRIPE_PUBLIC_KEY` (se configura en Cloudflare; sin ella no hay pago con tarjeta).
+- **Probar en local:** `npm run preview:cloudflare`
+- **Límites del plan gratuito:** 100,000 peticiones al Worker por día y 5,000 fotos reducidas distintas por mes (producto × tamaño). Al pasar el límite de fotos se muestra la original.
+
 ---
 
 ## 18. Variables de Entorno

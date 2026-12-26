@@ -7,4 +7,4 @@ Disallow: /login
 Disallow: /recuperar-contrasena
 Disallow: /nueva-contrasena
 
-Sitemap: https://demo-belia.vercel.app/sitemap.xml
+Sitemap: https://belia.com.mx/sitemap.xml

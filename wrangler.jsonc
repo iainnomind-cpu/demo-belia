@@ -1,0 +1,24 @@
+{
+  // Cloudflare Workers: serves dist/ and runs worker/index.js only for the sitemap and the photos
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "belia",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./dist/",
+    "binding": "ASSETS",
+    // Any address that is not a file opens the app (React Router decides the page)
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/sitemap.xml", "/_vercel/image"]
+  },
+  "images": { "binding": "IMAGES" },
+  // Keeps the reduced photos between deployments, so Dropbox is not asked again each time
+  "cache": { "enabled": true, "cross_version_cache": true },
+  "vars": {
+    "SITE_URL": "https://belia.com.mx",
+    // Public values (they are also in the browser code): the same ones as in .env
+    "SUPABASE_URL": "https://zadlrxysncevacporlwb.supabase.co",
+    "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InphZGxyeHlzbmNldmFjcG9ybHdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM4MTQ2MDksImV4cCI6MjA5OTM5MDYwOX0.gBoZI_t7NX1iU7leLTGJz5_-pG5t71zGjhP2JR0n9MQ"
+  },
+  "observability": { "enabled": true }
+}

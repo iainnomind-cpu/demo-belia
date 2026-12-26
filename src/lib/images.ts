@@ -1,9 +1,10 @@
-/** Widths allowed in vercel.json → images.sizes. More widths = more use of the monthly quota. */
+/** Widths allowed in worker/index.js (Cloudflare) and vercel.json → images.sizes. More widths = more use of the monthly quota. */
 export type ImageWidth = 384 | 828;
 
 /**
- * Address of a copy of the photo reduced and kept by Vercel for a month, so Dropbox is
- * asked once per photo and not once per visitor. Must match images.remotePatterns in vercel.json.
+ * Address of a copy of the photo reduced and kept by the hosting for a month, so Dropbox is
+ * asked once per photo and not once per visitor. Must match worker/index.js and images.remotePatterns
+ * in vercel.json: both answer at the same address, /_vercel/image, so the code is the same on either.
  * Any other address, and the local server (which has no optimizer), use the original.
  */
 export function optimizedImageUrl(src: string, width: ImageWidth, enabled: boolean = import.meta.env.PROD): string {
