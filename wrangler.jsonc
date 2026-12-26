@@ -19,8 +19,9 @@
     "run_worker_first": ["/sitemap.xml", "/_vercel/image"]
   },
   "images": { "binding": "IMAGES" },
-  // Keeps the reduced photos between deployments, so Dropbox is not asked again each time
-  "cache": { "enabled": true, "cross_version_cache": true },
+  // Keeps the reduced photos. Each deployment starts empty (no cross_version_cache): otherwise
+  // pages already cached keep their old headers after a change in public/_headers
+  "cache": { "enabled": true },
   "vars": {
     "SITE_URL": "https://belia.com.mx",
     // Public values (they are also in the browser code): the same ones as in .env
