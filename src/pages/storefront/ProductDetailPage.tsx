@@ -20,16 +20,16 @@ const columnsClass = 'mt-4 md:mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-
 function ProductDetailSkeleton() {
   return (
     <div role="status" aria-label="Cargando producto" className={`${layoutClass} animate-pulse`}>
-      <div className="h-7 w-56 rounded bg-surface-container-low" />
+      <div className="h-7 w-56 rounded bg-divider/60" />
       <div className={columnsClass}>
         <div className="aspect-square bg-belia-cream rounded-2xl" />
         <div className="md:pt-4">
-          <div className="h-4 w-20 rounded bg-surface-container-low" />
-          <div className="h-8 w-4/5 rounded bg-surface-container mt-4" />
-          <div className="h-8 w-1/3 rounded bg-surface-container mt-6" />
-          <div className="h-[52px] rounded-lg bg-surface-container-low mt-10" />
-          <div className="h-4 rounded bg-surface-container-low mt-10" />
-          <div className="h-4 w-5/6 rounded bg-surface-container-low mt-3" />
+          <div className="h-4 w-20 rounded bg-divider/60" />
+          <div className="h-8 w-4/5 rounded bg-divider/60 mt-4" />
+          <div className="h-8 w-1/3 rounded bg-divider/60 mt-6" />
+          <div className="h-[52px] rounded-lg bg-divider/60 mt-10" />
+          <div className="h-4 rounded bg-divider/60 mt-10" />
+          <div className="h-4 w-5/6 rounded bg-divider/60 mt-3" />
         </div>
       </div>
     </div>
@@ -154,7 +154,7 @@ export function ProductDetailPage() {
 
             <div className="absolute top-4 left-4 flex flex-col items-start gap-2 pointer-events-none">
               {isOutOfStock && <span className="badge bg-white text-text-secondary border border-divider">Agotado</span>}
-              {!!discountPct && <span className="badge bg-belia-red-600 text-white">-{discountPct}%</span>}
+              {!!discountPct && <span className="badge bg-belia-red text-white">-{discountPct}%</span>}
               {isSupplierPrice && <span className="badge bg-tertiary text-white">Precio especial</span>}
               {product.featured_label && <span className="badge bg-belia-charcoal text-white">{product.featured_label}</span>}
             </div>
@@ -212,7 +212,7 @@ export function ProductDetailPage() {
               </section>
             )}
 
-            <section className="mt-8 rounded-xl bg-belia-blush p-5">
+            <section className="mt-8 rounded-xl bg-belia-cream p-5">
               <h2 className="text-base font-bold text-belia-charcoal">¿Tienes dudas sobre este producto?</h2>
               <p className="text-sm text-text-secondary mt-1">Nuestros asesores te ayudan a elegir el tono o tratamiento ideal.</p>
               <a

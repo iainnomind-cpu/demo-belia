@@ -80,6 +80,9 @@ export function HomePage() {
     cta_url: pick('cta_url'),
     image_url: pick('image_url'),
   };
+  // The last word of the headline goes in the brand red
+  const titleWords = hero.title.split(/\s+/);
+  const titleLast = titleWords.pop();
   const { products, loading } = useProducts();
   // Featured products come from their own query: filtering the first page of
   // 24 products would almost never contain the ones labelled in the admin.
@@ -120,48 +123,47 @@ export function HomePage() {
 
   return (
     <>
-      {/* ─── Hero: the photo is a portrait crop near the centre, so the texts and logos that come
-             printed on the sides of supplier images stay out of the frame. It melts into the gradient ─── */}
-      <section className="hero">
-        <div className="md:container-belia grid md:grid-cols-[minmax(0,1fr)_38%] lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_450px] md:gap-10 lg:gap-12 md:items-center">
-          <figure className="relative md:order-2 md:self-end">
-            <div className="hero-photo relative overflow-hidden aspect-[5/4] md:aspect-[25/32]">
-              {/* Waits for the photo chosen in the admin, so the default one does not flash first */}
-              {!loadingHero && (
-                <img
-                  src={hero.image_url}
-                  alt=""
-                  fetchPriority="high"
-                  className="absolute inset-x-0 top-1/2 -translate-y-1/2 w-full aspect-[25/32] object-cover object-[56%_50%]"
-                />
-              )}
-            </div>
-            <figcaption className="glass hidden lg:block absolute inset-x-5 bottom-6 rounded-xl px-5 py-4 text-sm leading-relaxed">
-              <span className="block text-base font-semibold text-belia-charcoal">La elección de los expertos</span>
-              <span className="block text-belia-charcoal">Todo lo que tu salón necesita en un solo lugar.</span>
-            </figcaption>
-          </figure>
+      {/* ─── Hero: text on white and, up to the edge of the screen, the photo. It is a portrait crop near
+             the centre, so the texts and logos printed on the sides of supplier images stay out ─── */}
+      <section className="relative border-b border-divider">
+        <figure className="hero-panel relative overflow-hidden aspect-[10/9] md:absolute md:inset-y-0 md:right-0 md:w-1/2 md:aspect-auto">
+          {/* Waits for the photo chosen in the admin, so the default one does not flash first */}
+          {!loadingHero && <img src={hero.image_url} alt="" fetchPriority="high" />}
+          <figcaption className="glass hidden lg:flex items-center gap-4 absolute right-8 bottom-8 rounded-xl py-3.5 pl-4 pr-6">
+            <span className="w-14 h-14 flex-shrink-0 rounded-full bg-[url(/logo-192.png)] bg-cover" aria-hidden="true" />
+            <span className="text-sm leading-snug text-belia-charcoal">
+              <span className="block text-base font-bold">La elección de los expertos</span>
+              Todo lo que tu salón necesita en un solo lugar.
+            </span>
+          </figcaption>
+        </figure>
 
-          <div className="px-4 sm:px-6 md:px-0 py-9 md:py-10">
-            <p className="text-sm font-semibold text-belia-red-700">{hero.badge}</p>
-            <h1 className={`mt-4 ${hero.title.length > 45 ? 'text-display' : 'text-hero'} font-medium text-belia-charcoal break-words`}>{hero.title}</h1>
-            <p className="mt-5 lg:text-lg text-text-secondary leading-relaxed max-w-[30rem]">{hero.subtitle}</p>
+        <div className="container-belia">
+          <div className="md:w-1/2 md:pr-10 lg:pr-16 py-9 md:py-14 md:min-h-[clamp(520px,calc(100svh-10.5rem),660px)] flex flex-col justify-center">
+            <p className="flex items-center gap-3 text-sm font-bold text-belia-red-700">
+              <span aria-hidden="true" className="w-8 h-0.5 bg-belia-red" />
+              {hero.badge}
+            </p>
+            <h1 className={`mt-4 ${hero.title.length > 45 ? 'text-title-lg lg:text-display' : 'text-hero'} font-extrabold text-belia-charcoal break-words`}>
+              {titleWords.join(' ')} <span className="text-belia-red">{titleLast}</span>
+            </h1>
+            <p className="mt-5 lg:text-lg text-text-secondary leading-relaxed max-w-[32rem]">{hero.subtitle}</p>
 
-            <div className="mt-8 flex flex-col sm:flex-row flex-wrap sm:items-center gap-x-6 gap-y-2">
+            <div className="mt-8 flex flex-col sm:flex-row flex-wrap gap-3">
               <SmartLink to={hero.cta_url} className="btn-primary btn-lg">{hero.cta_text}</SmartLink>
               {!user && (
-                <Link to="/proveedores" className="btn-ghost">
+                <Link to="/proveedores" className="btn-secondary btn-lg">
                   ¿Eres profesional?
                   <Icon name="arrow_forward" className="text-[18px]" />
                 </Link>
               )}
             </div>
 
-            <dl className="mt-9 lg:mt-11 flex gap-9 lg:gap-12">
+            <dl className="mt-10 flex divide-x divide-divider">
               {STATS.map(({ num, label }) => (
-                <div key={label} className="flex flex-col-reverse">
+                <div key={label} className="flex flex-col-reverse px-6 lg:px-8 first:pl-0">
                   <dt className="text-sm text-text-secondary">{label}</dt>
-                  <dd className="text-title font-medium tabular-nums text-belia-charcoal">{num}</dd>
+                  <dd className="text-title font-extrabold tabular-nums text-belia-red">{num}</dd>
                 </div>
               ))}
             </dl>
@@ -188,7 +190,7 @@ export function HomePage() {
             <li key={cat.label}>
               <Link
                 to={`/categoria/${cat.slug}`}
-                className="flex flex-col items-center justify-center gap-2.5 h-28 md:h-32 px-2 rounded-xl bg-belia-blush text-belia-charcoal text-sm font-semibold text-center hover:bg-surface-container-high hover:text-belia-red-700 transition-colors"
+                className="flex flex-col items-center justify-center gap-2.5 h-28 md:h-32 px-2 rounded-xl border border-divider bg-white text-belia-charcoal text-sm font-semibold text-center hover:border-belia-red hover:text-belia-red-700 transition-colors"
               >
                 <Icon name={cat.icon} className="text-[34px] text-belia-red" />
                 {cat.label}
@@ -220,7 +222,7 @@ export function HomePage() {
 
       {/* ─── Professionals ──────────────────────────────────── */}
       {!user && (
-        <section className="on-dark bg-belia-charcoal text-white">
+        <section className="on-dark pro-band text-white">
           <div className="container-belia py-12 md:py-16 flex flex-col md:flex-row md:items-center justify-between gap-8">
             <div className="max-w-2xl">
               <p className="text-sm font-semibold text-belia-coral mb-2">Para Profesionales</p>
@@ -238,7 +240,7 @@ export function HomePage() {
       )}
 
       {/* ─── Hair colour help ───────────────────────────────── */}
-      <section className="bg-belia-blush">
+      <section className="bg-belia-cream">
         <div className="container-belia py-12 md:py-14 flex flex-col lg:flex-row lg:items-center justify-between gap-6 lg:gap-10">
           <div className="max-w-xl">
             <h2 className="section-title">¿Buscas un tinte específico?</h2>

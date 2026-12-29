@@ -17,7 +17,7 @@ interface MobileMenuProps {
   isLoggedIn?: boolean;
 }
 
-const actionRow = 'w-full flex items-center gap-3 min-h-[48px] px-5 text-left font-medium text-belia-charcoal hover:text-belia-red-700 hover:bg-belia-blush transition-colors';
+const actionRow = 'w-full flex items-center gap-3 min-h-[48px] px-5 text-left font-medium text-belia-charcoal hover:text-belia-red-700 hover:bg-belia-cream transition-colors';
 
 /** MobileMenu — Side menu for small screens: categories with their subcategories, offers and account. */
 export function MobileMenu({ isOpen, onClose, categoryTree, onOpenAuth, isLoggedIn }: MobileMenuProps) {
@@ -89,7 +89,7 @@ export function MobileMenu({ isOpen, onClose, categoryTree, onOpenAuth, isLogged
               <Link
                 to="/categoria/todos?promo=true"
                 onClick={onClose}
-                className="flex items-center gap-3 min-h-[52px] px-5 font-semibold text-belia-red-700 border-b border-divider bg-belia-blush"
+                className="flex items-center gap-3 min-h-[52px] px-5 font-semibold text-belia-red-700 border-b border-divider bg-belia-cream"
               >
                 <Icon name="sell" />
                 Ofertas Especiales

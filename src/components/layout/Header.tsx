@@ -17,7 +17,7 @@ function SearchForm({ value, onChange, onSubmit, className = '' }: {
   return (
     <form role="search" onSubmit={onSubmit} className={`relative ${className}`}>
       <input
-        className="field !rounded-full !min-h-[44px] !py-2 !pl-5 !pr-12 bg-surface-container-low !border-divider focus:bg-white focus:!border-belia-red-700"
+        className="field !rounded-full !min-h-[44px] !py-2 !pl-5 !pr-12 bg-white !border-outline focus:!border-belia-red-700"
         placeholder="Buscar productos, marcas o tonos..."
         aria-label="Buscar productos, marcas o tonos"
         type="text"
@@ -39,7 +39,7 @@ function closeOnEscape(e: React.KeyboardEvent<HTMLElement>, close: () => void) {
   close();
 }
 
-const accountItem = 'w-full flex items-center gap-3 px-4 py-2.5 text-sm text-belia-charcoal hover:bg-belia-blush hover:text-belia-red-700 transition-colors';
+const accountItem = 'w-full flex items-center gap-3 px-4 py-2.5 text-sm text-belia-charcoal hover:bg-belia-cream hover:text-belia-red-700 transition-colors';
 
 /**
  * Header — logo, search, account and cart; below, the categories with a dropdown each.
@@ -92,8 +92,8 @@ export function Header() {
 
   return (
     <>
-      <p className="bg-belia-blush text-belia-charcoal text-center py-2 px-4 text-xs font-medium">
-        100% Marcas Originales <span aria-hidden="true" className="text-belia-red-600 mx-1">·</span> Profesionales de la belleza
+      <p className="bg-belia-red text-white text-center py-2 px-4 text-[13px] font-bold">
+        100% Marcas Originales <span aria-hidden="true" className="mx-1">·</span> Profesionales de la belleza
       </p>
 
       <header className={`sticky top-0 z-50 bg-white border-b border-divider transition-shadow duration-300 ${isScrolled ? 'shadow-belia-md' : ''}`}>
@@ -109,7 +109,7 @@ export function Header() {
           <SearchForm {...search} className="hidden md:block flex-1 max-w-xl" />
 
           <div className="flex items-center gap-1 md:ml-auto">
-            <Link to="/proveedores" className="hidden lg:inline-flex items-center gap-2 h-11 px-3 rounded-full text-sm font-semibold text-belia-charcoal hover:bg-belia-blush hover:text-belia-red-700 transition-colors">
+            <Link to="/proveedores" className="hidden lg:inline-flex items-center gap-2 h-11 px-3 rounded-full text-sm font-semibold text-belia-charcoal hover:bg-belia-cream hover:text-belia-red-700 transition-colors">
               <Icon name="storefront" />
               Profesionales
             </Link>
@@ -125,7 +125,7 @@ export function Header() {
               >
                 <button
                   onClick={() => setIsAccountMenuOpen(o => !o)}
-                  className="flex items-center gap-2 h-11 px-3 rounded-full text-sm font-semibold text-belia-charcoal hover:bg-belia-blush hover:text-belia-red-700 transition-colors"
+                  className="flex items-center gap-2 h-11 px-3 rounded-full text-sm font-semibold text-belia-charcoal hover:bg-belia-cream hover:text-belia-red-700 transition-colors"
                   aria-expanded={isAccountMenuOpen}
                   aria-label="Mi cuenta"
                 >
@@ -149,7 +149,7 @@ export function Header() {
               <button
                 onClick={() => setIsAuthModalOpen(true)}
                 aria-label="Mi cuenta"
-                className="hidden md:flex items-center gap-2 h-11 px-3 rounded-full text-sm font-semibold text-belia-charcoal hover:bg-belia-blush hover:text-belia-red-700 transition-colors"
+                className="hidden md:flex items-center gap-2 h-11 px-3 rounded-full text-sm font-semibold text-belia-charcoal hover:bg-belia-cream hover:text-belia-red-700 transition-colors"
               >
                 <Icon name="person" className="text-[22px]" />
                 <span className="hidden lg:inline">Mi cuenta</span>
@@ -164,7 +164,7 @@ export function Header() {
             >
               <Icon name="shopping_bag" className="text-[24px]" />
               {cartItemCount > 0 && (
-                <span className="absolute top-0.5 right-0 bg-belia-red-600 text-white text-[11px] font-bold min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center tabular-nums" aria-hidden="true">
+                <span className="absolute top-0.5 right-0 bg-belia-red text-white text-[11px] font-bold min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center tabular-nums" aria-hidden="true">
                   {cartItemCount > 9 ? '9+' : cartItemCount}
                 </span>
               )}
@@ -232,7 +232,7 @@ export function Header() {
                                 <Link
                                   to={`/categoria/${sub.slug}`}
                                   onClick={() => setActiveCategory(null)}
-                                  className="block px-3 py-2.5 rounded-lg text-sm text-belia-charcoal hover:text-belia-red-700 hover:bg-belia-blush transition-colors"
+                                  className="block px-3 py-2.5 rounded-lg text-sm text-belia-charcoal hover:text-belia-red-700 hover:bg-belia-cream transition-colors"
                                 >
                                   {sub.name}
                                 </Link>

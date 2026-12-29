@@ -43,7 +43,7 @@
 
   /* Foco de teclado: el mismo anillo en toda la tienda */
   :focus-visible {
-    outline: 2px solid #B8231C;
+    outline: 2px solid #CF2A23;
     outline-offset: 2px;
   }
   .on-dark :focus-visible,
@@ -58,8 +58,8 @@
 
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: #D5CBCB; border: 2px solid #FFFFFF; border-radius: 9999px; }
-  ::-webkit-scrollbar-thumb:hover { background: #A89C9D; }
+  ::-webkit-scrollbar-thumb { background: #D0CAC8; border: 2px solid #FFFFFF; border-radius: 9999px; }
+  ::-webkit-scrollbar-thumb:hover { background: #A39C9A; }
 
   input, textarea, select {
     font-family: inherit;
@@ -93,11 +93,10 @@
            transition-colors duration-200
            disabled:cursor-not-allowed;
   }
-  .btn-lg { @apply min-h-[52px] px-7 text-base; }
 
   /* Principal: la acción más importante de cada pantalla */
   .btn-primary {
-    @apply btn bg-belia-red-600 text-white hover:bg-belia-red-700 active:bg-belia-red-700
+    @apply btn font-bold bg-belia-red text-white hover:bg-belia-red-600 active:bg-belia-red-700
            disabled:bg-divider disabled:text-text-meta;
   }
   /* Secundario: contorno neutro */
@@ -106,6 +105,9 @@
            hover:border-belia-red-700 hover:text-belia-red-700
            disabled:border-divider disabled:text-text-meta;
   }
+  /* Va después de los dos anteriores: si no, su tamaño normal lo anula */
+  .btn-lg { @apply min-h-[52px] px-7 text-base; }
+
   /* Solo texto */
   .btn-ghost {
     @apply inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold
@@ -114,7 +116,7 @@
   /* Solo icono (siempre con aria-label) */
   .btn-icon {
     @apply inline-flex items-center justify-center w-11 h-11 rounded-full
-           text-belia-charcoal hover:bg-belia-blush hover:text-belia-red-700
+           text-belia-charcoal hover:bg-belia-cream hover:text-belia-red-700
            transition-colors duration-200;
   }
 
@@ -131,7 +133,7 @@
            transition-colors duration-200
            hover:border-belia-charcoal/40
            focus:border-belia-red-700 focus:ring-1 focus:ring-belia-red-700 focus:outline-none
-           disabled:bg-surface-container-low disabled:text-text-meta disabled:border-divider;
+           disabled:bg-belia-cream disabled:text-text-meta disabled:border-divider;
   }
   .check {
     @apply w-[18px] h-[18px] rounded-sm border-outline text-belia-red-600
@@ -150,38 +152,48 @@
     @apply w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8;
   }
 
-  /* Portada del inicio: degradado de un solo tono con una luz detrás de la foto */
-  .hero {
+  /* Portada del inicio: el panel de la foto es gris neutro, como un fondo de estudio */
+  .hero-panel {
     isolation: isolate;
+    container-type: size;
     background:
-      radial-gradient(38rem 38rem at 74% 42%, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0) 70%),
-      linear-gradient(105deg, #FFF9F7 0%, #FFEDEB 45%, #FFD9D5 78%, #FFC6C1 100%);
+      radial-gradient(60% 55% at 50% 42%, #FFFFFF, rgb(255 255 255 / 0) 100%),
+      linear-gradient(160deg, #F3F1F0 0%, #DFDCDA 100%);
   }
-  /* Los bordes se desvanecen; "multiply" hace que un fondo claro de estudio desaparezca en el degradado.
-     La máscara va en la imagen: puesta en su contenedor aislaría la mezcla y se vería un rectángulo */
-  .hero-photo img {
+  /* Recorte vertical que siempre llena la altura del panel. "multiply" hace que un fondo claro de
+     estudio desaparezca en el gris. La máscara va en la imagen: puesta en el panel aislaría la
+     mezcla y se vería un rectángulo */
+  .hero-panel img {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: max(88cqw, 78.125cqh);
+    max-width: none;
+    aspect-ratio: 25 / 32;
+    transform: translateX(-50%);
+    object-fit: cover;
+    object-position: 56% 50%;
     mix-blend-mode: multiply;
     filter: brightness(1.1);
-    -webkit-mask-image: linear-gradient(#000 62%, transparent 81%);
-    mask-image: linear-gradient(#000 62%, transparent 81%);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 86%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 10%, #000 86%, transparent);
   }
-  @media (min-width: 768px) {
-    .hero-photo img {
-      -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 78%, transparent), linear-gradient(transparent, #000 6%);
-      mask-image: linear-gradient(to right, transparent, #000 18%, #000 78%, transparent), linear-gradient(transparent, #000 6%);
-      -webkit-mask-composite: source-in;
-      mask-composite: intersect;
-    }
+  /* En tableta el panel es angosto: el recorte se corre para no cortar el producto */
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .hero-panel img { transform: translateX(-42%); }
   }
 
   /* Vidrio esmerilado: solo sobre fotos. El blanco es alto para que el texto siempre se lea */
   .glass {
-    background: rgb(255 255 255 / 0.68);
-    -webkit-backdrop-filter: blur(18px) saturate(1.5);
-    backdrop-filter: blur(18px) saturate(1.5);
+    background: rgb(255 255 255 / 0.72);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    backdrop-filter: blur(18px) saturate(1.3);
     border: 1px solid rgb(255 255 255 / 0.7);
-    box-shadow: 0 12px 32px rgb(120 30 25 / 0.14);
+    box-shadow: 0 12px 32px rgb(35 35 35 / 0.14);
   }
+
+  /* Franja para profesionales: carbón con un matiz del rojo de marca */
+  .pro-band { background: linear-gradient(120deg, #5F2624 0%, #391A1B 45%, #2E1012 100%); }
 
   .section { @apply py-12 md:py-16; }
   .section-title { @apply text-title font-bold text-belia-charcoal; }

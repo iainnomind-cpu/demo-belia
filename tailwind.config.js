@@ -10,10 +10,10 @@ export default {
       colors: {
         // ─── Belia Brand Palette ────────────────────────────────────────
         "belia-red":     "#F6423C",   // Primario: CTAs, acentos de marca
-        // El rojo de marca con texto blanco encima da 3.6:1 de contraste (mínimo legible: 4.5:1).
-        // Estos dos tonos del mismo rojo son para botones y textos; el de marca, para acentos e iconos.
-        "belia-red-600": "#D9302A",   // Fondo de botones con texto blanco (4.8:1)
-        "belia-red-700": "#B8231C",   // Texto y enlaces rojos sobre blanco, crema o rosa (≥5.5:1); hover de botones
+        // El cliente pidió el rojo de marca en botones y franja superior. Como texto pequeño no se lee
+        // bien sobre blanco (3.6:1), así que los textos rojos usan un tono apenas más oscuro.
+        "belia-red-600": "#D9302A",   // Botones al pasar el cursor o presionar
+        "belia-red-700": "#CF2A23",   // Texto y enlaces rojos sobre blanco o crema (≥4.9:1)
         "belia-coral":   "#FB7A76",   // Secundario: hovers, degradados suaves
         "belia-pink":    "#FF8FA3",   // Acento rosa (pedido por cliente: "más rosa")
         "belia-blush":   "#FFF0F3",   // Fondo rosa muy suave para tarjetas
@@ -54,9 +54,9 @@ export default {
         "success-container": "#E8F4EA",
 
         // ─── Bordes y divisores ────────────────────────────────────────
-        "divider":           "#EEDDE0",
-        "outline":           "#C9A0A6",
-        "outline-variant":   "#EEDDE0",
+        "divider":           "#EAE4E1",
+        "outline":           "#BDB3B0",
+        "outline-variant":   "#EAE4E1",
 
         // ─── Tokens de inversión ───────────────────────────────────────
         "inverse-surface":     "#3E2326",

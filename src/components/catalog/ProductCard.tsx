@@ -58,7 +58,7 @@ export function ProductCard({ product, supplierPrice, layout = 'grid' }: Product
         {!isList && (
           <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1.5">
             {isOutOfStock && <span className="badge bg-white text-text-secondary border border-divider">Agotado</span>}
-            {!!discountPct && <span className="badge bg-belia-red-600 text-white">-{discountPct}%</span>}
+            {!!discountPct && <span className="badge bg-belia-red text-white">-{discountPct}%</span>}
             {isSupplierPrice && <span className="badge bg-tertiary text-white">Precio especial</span>}
             {product.featured_label && <span className="badge bg-belia-charcoal text-white">{product.featured_label}</span>}
           </div>
@@ -98,7 +98,7 @@ export function ProductCard({ product, supplierPrice, layout = 'grid' }: Product
           disabled={isOutOfStock}
           aria-label={isOutOfStock ? `Sin stock: ${product.name}` : `Agregar al carrito: ${product.name}`}
           className={`relative z-10 ${isList ? 'sm:w-36 self-start sm:self-auto' : 'w-full mt-3'} ${
-            added ? 'btn bg-success-green text-white border border-success-green' : 'btn-secondary hover:!bg-belia-red-600 hover:!border-belia-red-600 hover:!text-white disabled:!bg-surface-container-low disabled:!text-text-meta disabled:!border-divider'
+            added ? 'btn bg-success-green text-white border border-success-green' : 'btn-secondary hover:!bg-belia-red-600 hover:!border-belia-red-600 hover:!text-white disabled:!bg-belia-cream disabled:!text-text-meta disabled:!border-divider'
           }`}
         >
           {!isOutOfStock && <Icon name={added ? 'check' : 'add_shopping_cart'} className="text-[18px]" />}
@@ -116,17 +116,17 @@ export function ProductSkeletons({ count, layout = 'grid', gridClass = catalogGr
       {Array.from({ length: count }).map((_, i) => layout === 'grid' ? (
         <div key={i} className="animate-pulse">
           <div className="aspect-square rounded-xl bg-belia-cream" />
-          <div className="h-3 w-1/3 rounded bg-surface-container mt-4" />
-          <div className="h-4 w-5/6 rounded bg-surface-container mt-2" />
-          <div className="h-4 w-1/4 rounded bg-surface-container mt-3" />
-          <div className="h-11 rounded-lg bg-surface-container-low mt-4" />
+          <div className="h-3 w-1/3 rounded bg-divider/60 mt-4" />
+          <div className="h-4 w-5/6 rounded bg-divider/60 mt-2" />
+          <div className="h-4 w-1/4 rounded bg-divider/60 mt-3" />
+          <div className="h-11 rounded-lg bg-divider/60 mt-4" />
         </div>
       ) : (
         <div key={i} className="flex items-center gap-4 md:gap-6 py-4 border-b border-divider animate-pulse">
           <div className="w-24 h-24 md:w-28 md:h-28 rounded-xl bg-belia-cream" />
           <div className="flex-1">
-            <div className="h-3 w-24 rounded bg-surface-container" />
-            <div className="h-4 w-2/3 rounded bg-surface-container mt-2" />
+            <div className="h-3 w-24 rounded bg-divider/60" />
+            <div className="h-4 w-2/3 rounded bg-divider/60 mt-2" />
           </div>
         </div>
       ))}

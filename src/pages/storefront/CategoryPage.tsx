@@ -210,7 +210,7 @@ export function CategoryPage() {
                 onClick={() => setViewMode(mode)}
                 aria-label={label}
                 aria-pressed={viewMode === mode}
-                className={`btn-icon ${viewMode === mode ? 'text-belia-red-700 bg-belia-blush' : 'text-text-meta'}`}
+                className={`btn-icon ${viewMode === mode ? 'text-belia-red-700 bg-belia-cream' : 'text-text-meta'}`}
               >
                 <Icon name={icon} className="text-[22px]" />
               </button>

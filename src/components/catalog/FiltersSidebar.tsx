@@ -72,7 +72,7 @@ export function FiltersSidebar({ brands, currentFilters, onFilterChange }: Filte
                 <label
                   key={brand}
                   className={`flex items-center gap-3 min-h-[40px] px-2 rounded-lg cursor-pointer text-sm transition-colors ${
-                    selected ? 'bg-belia-blush font-semibold text-belia-charcoal' : 'text-text-secondary hover:bg-surface-container-low'
+                    selected ? 'bg-belia-cream font-semibold text-belia-charcoal' : 'text-text-secondary hover:bg-belia-cream'
                   }`}
                 >
                   <input type="checkbox" className="check" checked={selected} onChange={() => handleBrandChange(brand)} />

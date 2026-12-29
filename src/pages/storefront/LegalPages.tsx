@@ -242,7 +242,7 @@ export function ContactPage() {
             rel="noopener noreferrer"
             className="card flex items-start gap-4 p-5 hover:border-belia-red-700 transition-colors"
           >
-            <span className="flex items-center justify-center w-10 h-10 rounded-full bg-belia-blush text-belia-red-600 flex-shrink-0">
+            <span className="flex items-center justify-center w-10 h-10 rounded-full bg-belia-cream text-belia-red-600 flex-shrink-0">
               {item.icon === 'whatsapp' ? <WhatsAppIcon /> : <Icon name={item.icon} />}
             </span>
             <span className="min-w-0">

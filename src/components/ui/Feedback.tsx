@@ -26,7 +26,7 @@ export function EmptyState({ icon, title, text, children, className = 'min-h-[60
 }) {
   return (
     <div className={`flex flex-col items-center justify-center text-center px-4 py-12 ${className}`}>
-      <span className="flex items-center justify-center w-16 h-16 rounded-full bg-belia-blush text-belia-red-600 mb-5">
+      <span className="flex items-center justify-center w-16 h-16 rounded-full bg-belia-cream text-belia-red-600 mb-5">
         <Icon name={icon} className="text-[30px]" />
       </span>
       <Title className="text-title font-bold text-belia-charcoal">{title}</Title>
