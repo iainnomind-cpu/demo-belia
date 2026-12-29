@@ -65,13 +65,13 @@ export function FiltersSidebar({ brands, currentFilters, onFilterChange }: Filte
       {brands.length > 0 && (
         <fieldset>
           <legend className="text-sm font-semibold text-belia-charcoal mb-2">Marca</legend>
-          <div className="max-h-[340px] overflow-y-auto -ml-2 pr-1">
+          <div className="max-h-[21.25rem] overflow-y-auto -ml-2 pr-1">
             {brands.map((brand) => {
               const selected = currentFilters.brand === brand;
               return (
                 <label
                   key={brand}
-                  className={`flex items-center gap-3 min-h-[40px] px-2 rounded-lg cursor-pointer text-sm transition-colors ${
+                  className={`flex items-center gap-3 min-h-[2.5rem] px-2 rounded-lg cursor-pointer text-sm transition-colors ${
                     selected ? 'bg-belia-cream font-semibold text-belia-charcoal' : 'text-text-secondary hover:bg-belia-cream'
                   }`}
                 >

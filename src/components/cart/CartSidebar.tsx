@@ -52,7 +52,7 @@ export function CartSidebar() {
             <div className="h-16 pl-5 pr-3 border-b border-divider flex items-center justify-between flex-shrink-0">
               <h2 id="cart-title" className="text-title-sm font-bold text-belia-charcoal">Tu Carrito</h2>
               <button onClick={close} aria-label="Cerrar carrito" className="btn-icon">
-                <Icon name="close" className="text-[24px]" />
+                <Icon name="close" className="text-[1.5rem]" />
               </button>
             </div>
 

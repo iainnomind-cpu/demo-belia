@@ -67,7 +67,7 @@ export function OrderConfirmationPage() {
           {/* ─── Thank you ─────────────────────────────── */}
           <div className="card rounded-2xl p-6 sm:p-10 text-center">
             <span className={`mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-5 ${isPending ? 'bg-orange-100 text-orange-800' : isCancelled ? 'bg-error/10 text-error' : 'bg-success-container text-success-green'}`}>
-              <Icon name={isPending ? 'schedule' : isCancelled ? 'close' : 'check'} className="text-[34px]" />
+              <Icon name={isPending ? 'schedule' : isCancelled ? 'close' : 'check'} className="text-[2.125rem]" />
             </span>
             <h1 className="text-title-lg font-bold text-belia-charcoal break-words">
               {isPending
@@ -138,7 +138,7 @@ export function OrderConfirmationPage() {
               <section className="card p-5 sm:p-6">
                 <h2 className="text-title-sm font-bold text-belia-charcoal mb-3">Estado</h2>
                 <span className={`badge ${status.className}`}>
-                  <Icon name={status.icon} className="text-[16px]" />
+                  <Icon name={status.icon} className="text-[1rem]" />
                   {status.label}
                 </span>
                 {tracking && (
@@ -154,7 +154,7 @@ export function OrderConfirmationPage() {
           <div className="text-center mt-10">
             <Link to="/" className="btn-primary">
               Seguir comprando
-              <Icon name="arrow_forward" className="text-[18px]" />
+              <Icon name="arrow_forward" className="text-[1.125rem]" />
             </Link>
           </div>
         </div>

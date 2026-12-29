@@ -165,7 +165,7 @@ function CheckoutForm({
         </form>
       </section>
 
-      <section className="card p-5 sm:p-7 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-[150px]">
+      <section className="card p-5 sm:p-7 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-[9.375rem]">
         <h2 className="text-title-sm font-bold text-belia-charcoal mb-5">Resumen de Orden</h2>
 
         <ul className="space-y-4 max-h-[40vh] overflow-y-auto pr-1">
@@ -225,7 +225,7 @@ function CheckoutForm({
           )}
         </button>
         <p className="text-xs text-text-meta mt-3 flex items-center justify-center gap-1.5">
-          <Icon name="shield" className="text-[16px]" />
+          <Icon name="shield" className="text-[1rem]" />
           Pago seguro procesado por Stripe
         </p>
       </section>
@@ -392,7 +392,7 @@ export function CheckoutPage() {
         {!clientSecret && !fetchError && <PageLoading label="Preparando pago seguro..." className="min-h-[40vh]" />}
 
         {clientSecret && (
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr] lg:gap-x-8 items-start">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_25rem] lg:grid-rows-[auto_1fr] lg:gap-x-8 items-start">
             <section className="card p-5 sm:p-7 lg:col-start-1">
               <h2 className="text-title-sm font-bold text-belia-charcoal mb-5">Dirección de Envío</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">

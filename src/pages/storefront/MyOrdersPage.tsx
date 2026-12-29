@@ -63,12 +63,12 @@ export function MyOrdersPage() {
                         {tracking && <p className="text-sm text-text-secondary mt-1">Guía: <strong>{tracking}</strong></p>}
                       </div>
                       <span className={`badge justify-self-start ${status.className}`}>
-                        <Icon name={status.icon} className="text-[16px]" />
+                        <Icon name={status.icon} className="text-[1rem]" />
                         {status.label}
                       </span>
                       <p className="font-bold tabular-nums text-belia-charcoal sm:text-right">{formatPrice(order.total_amount)}</p>
                     </div>
-                    <Icon name="chevron_right" className="text-[22px] text-text-meta" />
+                    <Icon name="chevron_right" className="text-[1.375rem] text-text-meta" />
                   </Link>
                 </li>
               );

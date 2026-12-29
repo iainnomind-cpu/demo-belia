@@ -23,7 +23,7 @@ export function Field({ label, icon, hint, aside, wrapperClassName, className = 
         {aside}
       </div>
       <div className="relative">
-        {icon && <Icon name={icon} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[20px] text-text-meta pointer-events-none" />}
+        {icon && <Icon name={icon} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[1.25rem] text-text-meta pointer-events-none" />}
         <input id={id} aria-describedby={hint ? `${id}-hint` : undefined} className={`field ${icon ? 'pl-11' : ''} ${className}`} {...input} />
       </div>
       {hint && <p id={`${id}-hint`} className="mt-1.5 text-xs text-text-meta">{hint}</p>}

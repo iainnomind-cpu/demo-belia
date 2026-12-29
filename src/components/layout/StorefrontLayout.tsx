@@ -22,7 +22,7 @@ export function StorefrontLayout() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex flex-col bg-white">
+      <div className="storefront min-h-screen flex flex-col bg-white">
         <a href="#contenido" className="btn-primary fixed left-4 top-3 z-[100] -translate-y-20 focus:translate-y-0">
           Saltar al contenido
         </a>

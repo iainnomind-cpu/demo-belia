@@ -55,7 +55,7 @@ function ProductSection({ title, subtitle, linkText, children }: { title: string
         </div>
         <Link to="/categoria/todos" className="btn-ghost">
           {linkText}
-          <Icon name="arrow_forward" className="text-[18px]" />
+          <Icon name="arrow_forward" className="text-[1.125rem]" />
         </Link>
       </div>
       {children}
@@ -129,7 +129,7 @@ export function HomePage() {
         <figure className="hero-panel relative overflow-hidden aspect-[10/9] md:absolute md:inset-y-0 md:right-0 md:w-1/2 md:aspect-auto">
           {/* Waits for the photo chosen in the admin, so the default one does not flash first */}
           {!loadingHero && <img src={hero.image_url} alt="" fetchPriority="high" />}
-          <figcaption className="glass hidden lg:flex items-center gap-4 absolute right-8 bottom-8 rounded-xl py-3.5 pl-4 pr-6">
+          <figcaption className="glass hidden lg:flex items-center gap-4 absolute right-[max(2rem,calc(100%-44rem))] bottom-8 rounded-xl py-3.5 pl-4 pr-6">
             <span className="w-14 h-14 flex-shrink-0 rounded-full bg-[url(/logo-192.png)] bg-cover" aria-hidden="true" />
             <span className="text-sm leading-snug text-belia-charcoal">
               <span className="block text-base font-bold">La elección de los expertos</span>
@@ -139,7 +139,7 @@ export function HomePage() {
         </figure>
 
         <div className="container-belia">
-          <div className="md:w-1/2 md:pr-10 lg:pr-16 py-9 md:py-14 md:min-h-[clamp(520px,calc(100svh-10.5rem),660px)] flex flex-col justify-center">
+          <div className="md:w-1/2 md:pr-10 lg:pr-16 py-9 md:py-14 md:min-h-[clamp(32.5rem,calc(100svh-10.5rem),41.25rem)] flex flex-col justify-center">
             <p className="flex items-center gap-3 text-sm font-bold text-belia-red-700">
               <span aria-hidden="true" className="w-8 h-0.5 bg-belia-red" />
               {hero.badge}
@@ -154,7 +154,7 @@ export function HomePage() {
               {!user && (
                 <Link to="/proveedores" className="btn-secondary btn-lg">
                   ¿Eres profesional?
-                  <Icon name="arrow_forward" className="text-[18px]" />
+                  <Icon name="arrow_forward" className="text-[1.125rem]" />
                 </Link>
               )}
             </div>
@@ -176,7 +176,7 @@ export function HomePage() {
         <ul className="container-belia grid sm:grid-cols-3 py-3 sm:py-0 sm:divide-x divide-divider">
           {TRUST_SIGNALS.map(({ icon, text }) => (
             <li key={text} className="flex items-center sm:justify-center gap-3 py-2 sm:py-5 sm:px-4 text-sm font-medium text-belia-charcoal">
-              <Icon name={icon} className="text-[24px] text-belia-red" />
+              <Icon name={icon} className="text-[1.5rem] text-belia-red" />
               {text}
             </li>
           ))}
@@ -192,7 +192,7 @@ export function HomePage() {
                 to={`/categoria/${cat.slug}`}
                 className="flex flex-col items-center justify-center gap-2.5 h-28 md:h-32 px-2 rounded-xl border border-divider bg-white text-belia-charcoal text-sm font-semibold text-center hover:border-belia-red hover:text-belia-red-700 transition-colors"
               >
-                <Icon name={cat.icon} className="text-[34px] text-belia-red" />
+                <Icon name={cat.icon} className="text-[2.125rem] text-belia-red" />
                 {cat.label}
               </Link>
             </li>

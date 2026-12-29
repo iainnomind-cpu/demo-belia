@@ -101,7 +101,7 @@ export function ProductCard({ product, supplierPrice, layout = 'grid' }: Product
             added ? 'btn bg-success-green text-white border border-success-green' : 'btn-secondary hover:!bg-belia-red-600 hover:!border-belia-red-600 hover:!text-white disabled:!bg-belia-cream disabled:!text-text-meta disabled:!border-divider'
           }`}
         >
-          {!isOutOfStock && <Icon name={added ? 'check' : 'add_shopping_cart'} className="text-[18px]" />}
+          {!isOutOfStock && <Icon name={added ? 'check' : 'add_shopping_cart'} className="text-[1.125rem]" />}
           {isOutOfStock ? 'Sin stock' : added ? 'Agregado' : 'Agregar'}
         </button>
       </div>

@@ -12,7 +12,7 @@ const httpsOnly = (url?: string) => {
   return value && /^https:\/\/[^\s]+$/i.test(value) ? value : null;
 };
 
-const linkClass = 'inline-flex items-center min-h-[36px] text-white/75 hover:text-white hover:underline underline-offset-4';
+const linkClass = 'inline-flex items-center min-h-[2.25rem] text-white/75 hover:text-white hover:underline underline-offset-4';
 
 function Column({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -92,7 +92,7 @@ export function Footer() {
         <div className="container-belia py-5 flex flex-col sm:flex-row justify-between gap-3 text-xs">
           <p>© {year} {info.razon_social || info.nombre_comercial}. Todos los derechos reservados.</p>
           <p className="flex items-center gap-1.5">
-            <Icon name="lock" className="text-[16px]" />
+            <Icon name="lock" className="text-[1rem]" />
             Pagos seguros con Stripe
           </p>
         </div>

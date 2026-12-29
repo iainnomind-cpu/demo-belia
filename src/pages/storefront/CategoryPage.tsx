@@ -170,7 +170,7 @@ export function CategoryPage() {
       {shortcuts.length > 0 && (
         <nav aria-label={slug === 'todos' ? 'Categorías' : 'Subcategorías'} className="mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex sm:flex-wrap gap-2 overflow-x-auto hide-scrollbar py-1">
           {parent && (
-            <Link to={`/categoria/${parent.slug}`} className="inline-flex items-center min-h-[40px] px-4 rounded-full border border-outline text-sm font-medium whitespace-nowrap hover:border-belia-red-700 hover:text-belia-red-700 transition-colors">
+            <Link to={`/categoria/${parent.slug}`} className="inline-flex items-center min-h-[2.5rem] px-4 rounded-full border border-outline text-sm font-medium whitespace-nowrap hover:border-belia-red-700 hover:text-belia-red-700 transition-colors">
               Todo
             </Link>
           )}
@@ -179,7 +179,7 @@ export function CategoryPage() {
               key={c.id}
               to={`/categoria/${c.slug}`}
               aria-current={c.slug === slug ? 'page' : undefined}
-              className={`inline-flex items-center min-h-[40px] px-4 rounded-full border text-sm font-medium whitespace-nowrap transition-colors ${
+              className={`inline-flex items-center min-h-[2.5rem] px-4 rounded-full border text-sm font-medium whitespace-nowrap transition-colors ${
                 c.slug === slug
                   ? 'bg-belia-charcoal border-belia-charcoal text-white'
                   : 'border-outline text-belia-charcoal hover:border-belia-red-700 hover:text-belia-red-700'
@@ -192,7 +192,7 @@ export function CategoryPage() {
       )}
 
       {/* ─── Toolbar ────────────────────────────────────────────── */}
-      <div className="mt-6 flex items-center justify-between gap-4 border-y border-divider py-2 min-h-[61px]">
+      <div className="mt-6 flex items-center justify-between gap-4 border-y border-divider py-2 min-h-[3.8125rem]">
         <p className="text-sm text-text-secondary" role="status">
           {loading ? 'Cargando…' : `${count} producto${count !== 1 ? 's' : ''}`}
           {hasActiveFilters && <span className="text-belia-red-700 font-semibold"> · Filtros activos</span>}
@@ -212,7 +212,7 @@ export function CategoryPage() {
                 aria-pressed={viewMode === mode}
                 className={`btn-icon ${viewMode === mode ? 'text-belia-red-700 bg-belia-cream' : 'text-text-meta'}`}
               >
-                <Icon name={icon} className="text-[22px]" />
+                <Icon name={icon} className="text-[1.375rem]" />
               </button>
             ))}
           </div>
@@ -221,7 +221,7 @@ export function CategoryPage() {
 
       <div className="mt-8 flex gap-10 xl:gap-12">
         <aside aria-label="Filtros" className="hidden lg:block w-56 flex-shrink-0">
-          <div className="sticky top-[150px]">
+          <div className="sticky top-[9.375rem]">
             <FiltersSidebar brands={uniqueBrands} currentFilters={filters} onFilterChange={setFilters} />
           </div>
         </aside>
@@ -290,12 +290,12 @@ export function CategoryPage() {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-              className="absolute right-0 top-0 h-full w-[88vw] max-w-[380px] bg-white shadow-belia-xl flex flex-col focus:outline-none"
+              className="absolute right-0 top-0 h-full w-[88vw] max-w-[23.75rem] bg-white shadow-belia-xl flex flex-col focus:outline-none"
             >
               <div className="flex items-center justify-between h-16 pl-5 pr-3 border-b border-divider flex-shrink-0">
                 <h2 className="text-title-sm font-bold text-belia-charcoal">Filtros</h2>
                 <button onClick={() => setMobileFiltersOpen(false)} aria-label="Cerrar filtros" className="btn-icon">
-                  <Icon name="close" className="text-[24px]" />
+                  <Icon name="close" className="text-[1.5rem]" />
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto overscroll-contain p-5">

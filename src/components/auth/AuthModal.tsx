@@ -116,10 +116,10 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
               transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-              className="relative w-full max-w-[420px] max-h-full overflow-y-auto rounded-2xl bg-white shadow-belia-xl pointer-events-auto p-6 sm:p-8 focus:outline-none"
+              className="relative w-full max-w-[26.25rem] max-h-full overflow-y-auto rounded-2xl bg-white shadow-belia-xl pointer-events-auto p-6 sm:p-8 focus:outline-none"
             >
               <button onClick={handleClose} className="btn-icon absolute top-3 right-3" aria-label="Cerrar">
-                <Icon name="close" className="text-[24px]" />
+                <Icon name="close" className="text-[1.5rem]" />
               </button>
 
               <div className="text-center mb-6">

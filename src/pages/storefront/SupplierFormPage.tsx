@@ -85,14 +85,14 @@ export function SupplierFormPage() {
   return (
     <div className="bg-belia-cream">
       <div className="container-belia py-10 md:py-16 grid lg:grid-cols-[1fr_1.3fr] gap-8 lg:gap-16 items-start">
-        <div className="lg:sticky lg:top-[170px]">
+        <div className="lg:sticky lg:top-[10.625rem]">
           <p className="text-sm font-semibold text-belia-red-700 mb-3">Para Profesionales</p>
           <h1 className="text-title-lg font-bold text-belia-charcoal">Únete a la Red de Profesionales Belia</h1>
           <p className="mt-4 text-text-secondary leading-relaxed">
             Accede a precios preferenciales para mayoristas, atención personalizada y contenido exclusivo para potenciar tu salón de belleza.
           </p>
           <div className="mt-8 border-t border-divider pt-6 flex items-start gap-3">
-            <Icon name="info" className="text-[22px] text-belia-red" />
+            <Icon name="info" className="text-[1.375rem] text-belia-red" />
             <div>
               <h2 className="text-base font-bold text-belia-charcoal">Información Importante</h2>
               <p className="text-sm text-text-secondary mt-1 leading-relaxed">

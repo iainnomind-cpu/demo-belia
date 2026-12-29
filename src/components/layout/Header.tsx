@@ -17,7 +17,7 @@ function SearchForm({ value, onChange, onSubmit, className = '' }: {
   return (
     <form role="search" onSubmit={onSubmit} className={`relative ${className}`}>
       <input
-        className="field !rounded-full !min-h-[44px] !py-2 !pl-5 !pr-12 bg-white !border-outline focus:!border-belia-red-700"
+        className="field !rounded-full !min-h-[2.75rem] !py-2 !pl-5 !pr-12 bg-white !border-outline focus:!border-belia-red-700"
         placeholder="Buscar productos, marcas o tonos..."
         aria-label="Buscar productos, marcas o tonos"
         type="text"
@@ -26,7 +26,7 @@ function SearchForm({ value, onChange, onSubmit, className = '' }: {
         onChange={(e) => onChange(e.target.value)}
       />
       <button type="submit" aria-label="Buscar" className="btn-icon absolute right-0 top-0 text-belia-red-700">
-        <Icon name="search" className="text-[22px]" />
+        <Icon name="search" className="text-[1.375rem]" />
       </button>
     </form>
   );
@@ -92,14 +92,14 @@ export function Header() {
 
   return (
     <>
-      <p className="bg-belia-red text-white text-center py-2 px-4 text-[13px] font-bold">
+      <p className="bg-belia-red text-white text-center py-2 px-4 text-[0.8125rem] font-bold">
         100% Marcas Originales <span aria-hidden="true" className="mx-1">·</span> Profesionales de la belleza
       </p>
 
       <header className={`sticky top-0 z-50 bg-white border-b border-divider transition-shadow duration-300 ${isScrolled ? 'shadow-belia-md' : ''}`}>
-        <div className="container-belia flex items-center gap-2 md:gap-8 h-16 md:h-[76px]">
+        <div className="container-belia flex items-center gap-2 md:gap-8 h-16 md:h-[4.75rem]">
           <button className="btn-icon md:hidden -ml-2.5" onClick={() => setIsMobileMenuOpen(true)} aria-label="Abrir menú" aria-haspopup="dialog">
-            <Icon name="menu" className="text-[24px]" />
+            <Icon name="menu" className="text-[1.5rem]" />
           </button>
 
           <Link to="/" aria-label="Belia — Inicio" className="flex-shrink-0 mx-auto md:mx-0 rounded-full">
@@ -129,9 +129,9 @@ export function Header() {
                   aria-expanded={isAccountMenuOpen}
                   aria-label="Mi cuenta"
                 >
-                  <Icon name="person" className="text-[22px]" />
+                  <Icon name="person" className="text-[1.375rem]" />
                   <span className="hidden lg:inline">Mi cuenta</span>
-                  <Icon name="expand_more" className="text-[18px]" />
+                  <Icon name="expand_more" className="text-[1.125rem]" />
                 </button>
                 {isAccountMenuOpen && (
                   <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl border border-divider shadow-belia-lg py-2 z-50">
@@ -151,7 +151,7 @@ export function Header() {
                 aria-label="Mi cuenta"
                 className="hidden md:flex items-center gap-2 h-11 px-3 rounded-full text-sm font-semibold text-belia-charcoal hover:bg-belia-cream hover:text-belia-red-700 transition-colors"
               >
-                <Icon name="person" className="text-[22px]" />
+                <Icon name="person" className="text-[1.375rem]" />
                 <span className="hidden lg:inline">Mi cuenta</span>
               </button>
             )}
@@ -162,9 +162,9 @@ export function Header() {
               aria-label={`Carrito: ${cartItemCount} ${cartItemCount === 1 ? 'producto' : 'productos'}`}
               aria-haspopup="dialog"
             >
-              <Icon name="shopping_bag" className="text-[24px]" />
+              <Icon name="shopping_bag" className="text-[1.5rem]" />
               {cartItemCount > 0 && (
-                <span className="absolute top-0.5 right-0 bg-belia-red text-white text-[11px] font-bold min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center tabular-nums" aria-hidden="true">
+                <span className="absolute top-0.5 right-0 bg-belia-red text-white text-[0.6875rem] font-bold min-w-[1.25rem] h-5 px-1 rounded-full flex items-center justify-center tabular-nums" aria-hidden="true">
                   {cartItemCount > 9 ? '9+' : cartItemCount}
                 </span>
               )}
@@ -177,7 +177,7 @@ export function Header() {
         </div>
 
         {/* ─── Categories ────────────────────────────────────────── */}
-        <nav aria-label="Categorías" className="hidden md:block border-t border-divider h-[49px]">
+        <nav aria-label="Categorías" className="hidden md:block border-t border-divider h-[3.0625rem]">
           {!loading && categoryTree.length > 0 && (
             <ul className="container-belia flex items-center gap-7">
               <li>
@@ -213,7 +213,7 @@ export function Header() {
                         aria-label={`Ver subcategorías de ${cat.name}`}
                         className="flex items-center justify-center w-6 h-6 rounded text-text-meta"
                       >
-                        <Icon name="expand_more" className={`text-[18px] transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+                        <Icon name="expand_more" className={`text-[1.125rem] transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
                       </button>
                     )}
 
@@ -224,7 +224,7 @@ export function Header() {
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0 }}
                           transition={{ duration: 0.15 }}
-                          className={`absolute -left-4 top-full bg-white rounded-b-xl border border-divider shadow-belia-lg p-2 z-40 ${cat.children.length > 8 ? 'w-[480px]' : 'w-72'}`}
+                          className={`absolute -left-4 top-full bg-white rounded-b-xl border border-divider shadow-belia-lg p-2 z-40 ${cat.children.length > 8 ? 'w-[30rem]' : 'w-72'}`}
                         >
                           <ul className={cat.children.length > 8 ? 'grid grid-cols-2' : ''}>
                             {cat.children.map((sub) => (
@@ -245,7 +245,7 @@ export function Header() {
                             className="flex items-center justify-between gap-2 mt-2 px-3 py-3 border-t border-divider text-sm font-semibold text-belia-red-700 hover:underline underline-offset-4"
                           >
                             Ver todo en {cat.name}
-                            <Icon name="arrow_forward" className="text-[18px]" />
+                            <Icon name="arrow_forward" className="text-[1.125rem]" />
                           </Link>
                         </motion.div>
                       )}
@@ -256,7 +256,7 @@ export function Header() {
 
               <li className="ml-auto">
                 <Link to="/categoria/todos?promo=true" className={`${navLink} gap-1.5 border-transparent text-belia-red-700 hover:border-belia-red`}>
-                  <Icon name="sell" className="text-[18px]" />
+                  <Icon name="sell" className="text-[1.125rem]" />
                   Ofertas
                 </Link>
               </li>

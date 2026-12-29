@@ -17,7 +17,7 @@ interface MobileMenuProps {
   isLoggedIn?: boolean;
 }
 
-const actionRow = 'w-full flex items-center gap-3 min-h-[48px] px-5 text-left font-medium text-belia-charcoal hover:text-belia-red-700 hover:bg-belia-cream transition-colors';
+const actionRow = 'w-full flex items-center gap-3 min-h-[3rem] px-5 text-left font-medium text-belia-charcoal hover:text-belia-red-700 hover:bg-belia-cream transition-colors';
 
 /** MobileMenu — Side menu for small screens: categories with their subcategories, offers and account. */
 export function MobileMenu({ isOpen, onClose, categoryTree, onOpenAuth, isLoggedIn }: MobileMenuProps) {
@@ -49,14 +49,14 @@ export function MobileMenu({ isOpen, onClose, categoryTree, onOpenAuth, isLogged
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
             transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-            className="fixed left-0 top-0 h-[100dvh] w-[88vw] max-w-[360px] bg-white z-[70] flex flex-col shadow-belia-xl focus:outline-none"
+            className="fixed left-0 top-0 h-[100dvh] w-[88vw] max-w-[22.5rem] bg-white z-[70] flex flex-col shadow-belia-xl focus:outline-none"
           >
             <div className="flex items-center justify-between h-16 pl-5 pr-3 border-b border-divider flex-shrink-0">
               <Link to="/" onClick={onClose} className="rounded-full" aria-label="Belia — Inicio">
                 <img src="/logo-192.png" alt="Belia" width={44} height={44} className="h-11 w-11" />
               </Link>
               <button onClick={onClose} className="btn-icon" aria-label="Cerrar menú">
-                <Icon name="close" className="text-[24px]" />
+                <Icon name="close" className="text-[1.5rem]" />
               </button>
             </div>
 
@@ -67,17 +67,17 @@ export function MobileMenu({ isOpen, onClose, categoryTree, onOpenAuth, isLogged
                     <Link
                       to={`/categoria/${cat.slug}`}
                       onClick={onClose}
-                      className="flex items-center justify-between min-h-[48px] px-5 font-semibold text-belia-charcoal hover:text-belia-red-700"
+                      className="flex items-center justify-between min-h-[3rem] px-5 font-semibold text-belia-charcoal hover:text-belia-red-700"
                     >
                       {cat.name}
-                      <Icon name="chevron_right" className="text-text-meta text-[20px]" />
+                      <Icon name="chevron_right" className="text-text-meta text-[1.25rem]" />
                     </Link>
                     {cat.children.map((sub) => (
                       <Link
                         key={sub.id}
                         to={`/categoria/${sub.slug}`}
                         onClick={onClose}
-                        className="flex items-center min-h-[44px] pl-8 pr-5 text-text-secondary hover:text-belia-red-700"
+                        className="flex items-center min-h-[2.75rem] pl-8 pr-5 text-text-secondary hover:text-belia-red-700"
                       >
                         {sub.name}
                       </Link>
@@ -89,7 +89,7 @@ export function MobileMenu({ isOpen, onClose, categoryTree, onOpenAuth, isLogged
               <Link
                 to="/categoria/todos?promo=true"
                 onClick={onClose}
-                className="flex items-center gap-3 min-h-[52px] px-5 font-semibold text-belia-red-700 border-b border-divider bg-belia-cream"
+                className="flex items-center gap-3 min-h-[3.25rem] px-5 font-semibold text-belia-red-700 border-b border-divider bg-belia-cream"
               >
                 <Icon name="sell" />
                 Ofertas Especiales

@@ -70,7 +70,7 @@ export function LoginPage() {
 
   return (
     <div className="bg-belia-cream min-h-[70vh] flex flex-col items-center justify-center px-4 py-12 md:py-16">
-      <div className="card w-full max-w-[440px] rounded-2xl p-6 sm:p-8">
+      <div className="card w-full max-w-[27.5rem] rounded-2xl p-6 sm:p-8">
         <div className="text-center mb-6">
           <img src="/logo-192.png" alt="Belia" width={56} height={56} className="h-14 w-14 mx-auto mb-4" />
           <h1 className="text-title font-bold text-belia-charcoal">
@@ -99,7 +99,7 @@ export function LoginPage() {
       </div>
 
       <a href="/" className="btn-ghost mt-4">
-        <Icon name="arrow_back" className="text-[18px]" />
+        <Icon name="arrow_back" className="text-[1.125rem]" />
         Volver a la tienda
       </a>
     </div>

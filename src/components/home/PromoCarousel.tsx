@@ -83,7 +83,7 @@ export function PromoCarousel({ slides }: { slides: CarouselSlide[] }) {
                     {current.cta_text && (
                       <SmartLink to={current.cta_url || '/categoria/todos'} className="btn-primary mt-4 sm:mt-6">
                         {current.cta_text}
-                        <Icon name="arrow_forward" className="text-[18px]" />
+                        <Icon name="arrow_forward" className="text-[1.125rem]" />
                       </SmartLink>
                     )}
                   </div>
@@ -119,10 +119,10 @@ export function PromoCarousel({ slides }: { slides: CarouselSlide[] }) {
           </div>
           <div className="flex items-center gap-2">
             <button onClick={() => setPaused(!paused)} aria-label={paused ? 'Reanudar el carrusel' : 'Pausar el carrusel'} className="btn-icon">
-              <Icon name={paused ? 'play_arrow' : 'pause'} className="text-[22px]" />
+              <Icon name={paused ? 'play_arrow' : 'pause'} className="text-[1.375rem]" />
             </button>
-            <button onClick={() => go(-1)} aria-label="Anterior" className={arrow}><Icon name="chevron_left" className="text-[22px]" /></button>
-            <button onClick={() => go(1)} aria-label="Siguiente" className={arrow}><Icon name="chevron_right" className="text-[22px]" /></button>
+            <button onClick={() => go(-1)} aria-label="Anterior" className={arrow}><Icon name="chevron_left" className="text-[1.375rem]" /></button>
+            <button onClick={() => go(1)} aria-label="Siguiente" className={arrow}><Icon name="chevron_right" className="text-[1.375rem]" /></button>
           </div>
         </div>
       )}

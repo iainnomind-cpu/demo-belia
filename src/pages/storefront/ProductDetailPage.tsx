@@ -27,7 +27,7 @@ function ProductDetailSkeleton() {
           <div className="h-4 w-20 rounded bg-divider/60" />
           <div className="h-8 w-4/5 rounded bg-divider/60 mt-4" />
           <div className="h-8 w-1/3 rounded bg-divider/60 mt-6" />
-          <div className="h-[52px] rounded-lg bg-divider/60 mt-10" />
+          <div className="h-[3.25rem] rounded-lg bg-divider/60 mt-10" />
           <div className="h-4 rounded bg-divider/60 mt-10" />
           <div className="h-4 w-5/6 rounded bg-divider/60 mt-3" />
         </div>
@@ -98,7 +98,7 @@ export function ProductDetailPage() {
     return (
       <EmptyState icon="search_off" title="Producto no encontrado" text="Este producto ya no está disponible o el link es incorrecto.">
         <button onClick={() => navigate(-1)} className="btn-primary">
-          <Icon name="arrow_back" className="text-[18px]" />
+          <Icon name="arrow_back" className="text-[1.125rem]" />
           Regresar
         </button>
       </EmptyState>
@@ -133,13 +133,13 @@ export function ProductDetailPage() {
 
         <div className={columnsClass}>
           {/* ─── Photo ─────────────────────────────────────── */}
-          <div className="md:sticky md:top-[150px] relative">
+          <div className="md:sticky md:top-[9.375rem] relative">
             <button
               type="button"
               onClick={() => setImgZoomed(!imgZoomed)}
               aria-label={imgZoomed ? 'Reducir la foto' : 'Ampliar la foto'}
               aria-pressed={imgZoomed}
-              className={`relative block w-full aspect-square max-h-[620px] rounded-2xl overflow-hidden bg-belia-cream ${imgZoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
+              className={`relative block w-full aspect-square max-h-[38.75rem] rounded-2xl overflow-hidden bg-belia-cream ${imgZoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
             >
               <ProductImage
                 src={product.image_url}
@@ -161,7 +161,7 @@ export function ProductDetailPage() {
           </div>
 
           {/* ─── Info ──────────────────────────────────────── */}
-          <div className="md:pt-2 lg:max-w-[520px]">
+          <div className="md:pt-2 lg:max-w-[32.5rem]">
             {product.brand && <p className="text-sm font-semibold tracking-wide text-text-meta mb-2">{product.brand}</p>}
             <h1 className="text-title-lg font-bold text-belia-charcoal break-words">{product.name}</h1>
             <p className="mt-2 text-sm text-text-meta">SKU: {product.sku}</p>
@@ -221,7 +221,7 @@ export function ProductDetailPage() {
                 rel="noopener noreferrer"
                 className="btn-secondary mt-4"
               >
-                <WhatsAppIcon className="w-[18px] h-[18px]" />
+                <WhatsAppIcon className="w-[1.125rem] h-[1.125rem]" />
                 Preguntar por WhatsApp
               </a>
             </section>

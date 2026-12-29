@@ -6,12 +6,12 @@ import { useAuth } from '../../hooks/useAuth';
 import { Alert, PageLoading } from '../../components/ui/Feedback';
 import { Field } from '../../components/ui/Field';
 
-const buttonClass = 'btn-primary w-full min-h-[48px]';
+const buttonClass = 'btn-primary w-full min-h-[3rem]';
 
 function Card({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
     <div className="min-h-[70vh] bg-belia-cream flex items-center justify-center py-12 px-4">
-      <div className="card rounded-2xl max-w-[440px] w-full p-6 sm:p-8">
+      <div className="card rounded-2xl max-w-[27.5rem] w-full p-6 sm:p-8">
         <h1 className="text-title font-bold text-belia-charcoal mb-1">{title}</h1>
         <p className="text-sm text-text-secondary mb-6">{subtitle}</p>
         {children}
