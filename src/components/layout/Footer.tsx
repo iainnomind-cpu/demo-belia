@@ -90,7 +90,7 @@ export function Footer() {
       </div>
       <div className="border-t border-white/15">
         <div className="container-belia py-5 flex flex-col sm:flex-row justify-between gap-3 text-xs">
-          <p>© {year} {info.razon_social || info.nombre_comercial}. Todos los derechos reservados.</p>
+          <p>© {year} {info.nombre_comercial}. Todos los derechos reservados.</p>
           <p className="flex items-center gap-1.5">
             <Icon name="lock" className="text-[1rem]" />
             Pagos seguros con Stripe
