@@ -4,6 +4,7 @@ import type { Order } from '../../types/database';
 import { formatPrice } from '../../lib/pricing';
 import { ProductImage } from '../../components/catalog/ProductImage';
 import { fetchOrderItems, formatAddress, orderNumber, trackingText, type OrderItemDetail, type OrderShipping } from '../../lib/orders';
+import { splitStreet } from '../../lib/address';
 
 const PAGE_SIZE = 50;
 const ALL_STATUSES: Order['status'][] = ['Pendiente de pago', 'Procesando', 'Enviado', 'Entregado', 'Cancelado'];
@@ -20,6 +21,31 @@ interface Shortage {
 
 // Once the order is shipped or cancelled there is nothing left to solve
 const SHORTAGE_STATUSES: Order['status'][] = ['Pendiente de pago', 'Procesando'];
+
+/** One line per field. Orders from before the separate fields show the address as the customer wrote it. */
+function ShippingDetails({ shipping }: { shipping: OrderShipping }) {
+  const parts = splitStreet(shipping.street);
+  if (!parts) return <p className="text-text-secondary pt-1">{formatAddress(shipping) || 'Sin dirección'}</p>;
+  const rows = [
+    ['Calle', parts.street],
+    ['Número', parts.number],
+    ['Colonia', parts.neighborhood],
+    ['Ciudad', shipping.city],
+    ['Estado', shipping.state],
+    ['C.P.', shipping.zip],
+    ['Referencia', parts.reference || 'Sin referencia'],
+  ];
+  return (
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 mt-3 pt-3 border-t border-divider">
+      {rows.map(([label, value]) => (
+        <Fragment key={label}>
+          <dt className="text-text-secondary">{label}</dt>
+          <dd className="font-medium text-text-primary break-words">{value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
 
 function OrderDetail({ order, shortages, onResend }: { order: Order; shortages: Shortage[]; onResend: () => Promise<void> }) {
   const [sending, setSending] = useState(false);
@@ -101,7 +127,7 @@ function OrderDetail({ order, shortages, onResend }: { order: Order; shortages: 
           <p className="font-semibold text-text-primary">{shipping.name || 'Sin nombre (pedido anterior al cambio)'}</p>
           {shipping.email && <p className="text-text-secondary"><a href={`mailto:${shipping.email}`} className="hover:text-belia-red">{shipping.email}</a></p>}
           {shipping.phone && <p className="text-text-secondary"><a href={`tel:${shipping.phone}`} className="hover:text-belia-red">{shipping.phone}</a></p>}
-          <p className="text-text-secondary pt-1">{formatAddress(shipping) || 'Sin dirección'}</p>
+          <ShippingDetails shipping={shipping} />
           {NOTIFY_STATUSES.includes(order.status) && (
             <button
               disabled={sending}

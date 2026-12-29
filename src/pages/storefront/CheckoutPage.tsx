@@ -6,6 +6,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCartStore } from '../../store/cartStore';
 import { supabase } from '../../lib/supabase';
 import { cartItemPrice, formatPrice } from '../../lib/pricing';
+import { joinStreet, type AddressForm } from '../../lib/address';
 import { ProductImage } from '../../components/catalog/ProductImage';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import { Alert, EmptyState, PageLoading, Spinner } from '../../components/ui/Feedback';
@@ -16,6 +17,7 @@ import { Icon } from '../../components/ui/Icon';
 const STRIPE_PUBLIC_KEY = import.meta.env.VITE_STRIPE_PUBLIC_KEY as string | undefined;
 const stripePromise = STRIPE_PUBLIC_KEY ? loadStripe(STRIPE_PUBLIC_KEY) : null;
 
+/** As saved with the order: 'street' carries number, neighborhood and reference too (see joinStreet) */
 type ShippingAddress = { name: string; phone: string; street: string; city: string; state: string; zip: string; country: string };
 const ADDRESS_STORAGE_KEY = 'belia-checkout-address';
 
@@ -34,12 +36,12 @@ async function confirmOrder(paymentIntentId: string, shippingAddress?: ShippingA
 
 function CheckoutForm({
   clientSecret,
-  shippingAddress,
+  addressForm,
   totalAmount,
   shippingCost
 }: {
   clientSecret: string,
-  shippingAddress: ShippingAddress,
+  addressForm: AddressForm,
   totalAmount: number,
   shippingCost: number
 }) {
@@ -56,9 +58,9 @@ function CheckoutForm({
     e.preventDefault();
     if (!stripe || !elements || items.length === 0 || !user) return;
 
-    const { name, phone, street, city, state, zip } = shippingAddress;
-    if (!name.trim() || !street.trim() || !city.trim() || !state.trim() || !/^\d{5}$/.test(zip.trim())) {
-      setError('Completa tus datos de envío (el código postal debe tener 5 dígitos) antes de pagar.');
+    const { name, phone, street, number, neighborhood, city, state, zip } = addressForm;
+    if ([name, street, number, neighborhood, city, state].some(v => !v.trim()) || !/^\d{5}$/.test(zip.trim())) {
+      setError('Completa tus datos de envío, incluidos número y colonia, antes de pagar. El código postal debe tener 5 dígitos.');
       return;
     }
     if (phone.replace(/\D/g, '').length < 10) {
@@ -69,6 +71,8 @@ function CheckoutForm({
       setError('Debes aceptar los términos y condiciones y el aviso de privacidad para continuar.');
       return;
     }
+
+    const shippingAddress: ShippingAddress = { name, phone, street: joinStreet(addressForm), city, state, zip, country: 'MX' };
 
     setIsProcessing(true);
     setError(null);
@@ -100,7 +104,7 @@ function CheckoutForm({
           payment_method_data: {
             billing_details: {
               address: {
-                line1: shippingAddress.street,
+                line1: `${street.trim()} ${number.trim()}`,
                 city: shippingAddress.city,
                 state: shippingAddress.state,
                 postal_code: shippingAddress.zip,
@@ -239,14 +243,16 @@ export function CheckoutPage() {
   const redirectStatus = searchParams.get('redirect_status');
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
 
-  const [shippingAddress, setShippingAddress] = useState<ShippingAddress>({
+  const [addressForm, setAddressForm] = useState<AddressForm>({
     name: '',
     phone: '',
     street: '',
+    number: '',
+    neighborhood: '',
     city: '',
     state: '',
     zip: '',
-    country: 'MX'
+    reference: ''
   });
 
   const [clientSecret, setClientSecret] = useState('');
@@ -364,9 +370,9 @@ export function CheckoutPage() {
     );
   }
 
-  const address = (key: keyof ShippingAddress) => ({
-    value: shippingAddress[key],
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setShippingAddress({ ...shippingAddress, [key]: e.target.value }),
+  const address = (key: keyof AddressForm) => ({
+    value: addressForm[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setAddressForm({ ...addressForm, [key]: e.target.value }),
   });
 
   return (
@@ -392,19 +398,22 @@ export function CheckoutPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <Field label="Nombre de quien recibe" type="text" required autoComplete="name" {...address('name')} />
                 <Field label="Teléfono" type="tel" required autoComplete="tel" placeholder="10 dígitos" {...address('phone')} />
-                <Field label="Calle y número" type="text" required autoComplete="street-address" wrapperClassName="sm:col-span-2" {...address('street')} />
+                <Field label="Calle" type="text" required autoComplete="address-line1" maxLength={120} {...address('street')} />
+                <Field label="Número" type="text" required autoComplete="off" maxLength={40} placeholder="Ej. 123 o 123 Int. 4" {...address('number')} />
+                <Field label="Colonia" type="text" required autoComplete="address-level3" maxLength={120} wrapperClassName="sm:col-span-2" {...address('neighborhood')} />
                 <Field label="Ciudad" type="text" required autoComplete="address-level2" {...address('city')} />
                 <Field label="Estado" type="text" required autoComplete="address-level1" {...address('state')} />
                 <Field label="Código Postal" type="text" required autoComplete="postal-code" inputMode="numeric" {...address('zip')} />
                 <Field label="País" type="text" disabled value="México" />
+                <Field label="Referencia (opcional)" type="text" autoComplete="off" maxLength={200} placeholder="Entre qué calles está, color de la fachada…" wrapperClassName="sm:col-span-2" {...address('reference')} />
               </div>
             </section>
 
             {/* key: Stripe cannot change the payment of a form that is already mounted */}
-            <Elements key={clientSecret} options={{ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#D9302A', colorText: '#1A1A1A', colorDanger: '#BA1A1A', borderRadius: '10px' } } }} stripe={stripePromise}>
+            <Elements key={clientSecret} options={{ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#F6423C', colorText: '#1A1A1A', colorDanger: '#BA1A1A', borderRadius: '10px' } } }} stripe={stripePromise}>
               <CheckoutForm
                 clientSecret={clientSecret}
-                shippingAddress={shippingAddress}
+                addressForm={addressForm}
                 totalAmount={totalAmount}
                 shippingCost={shippingCost}
               />
